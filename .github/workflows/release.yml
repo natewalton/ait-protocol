@@ -187,6 +187,7 @@ jobs:
           bin/run-codex-appserver-test.sh
           node mcp/scripts/codex-sink-test.mjs
           node mcp/scripts/codex-recovery-test.mjs
+          node mcp/scripts/codex-mcp-readiness-test.mjs
           bin/codex-native-contract-test.sh
           bin/check-single-lexicon.sh
           node pds/scripts/default-mail-scope-test-test.mjs

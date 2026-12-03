@@ -13,9 +13,9 @@ const candidate = resolve(directory)
 const candidateCommit = execFileSync('git', ['-C', candidate, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 const packageRoot = join(candidate, 'appview/node_modules/@natewalton/iroh-direct')
 const files = {
-  'package.json': '773b73fa89dd73870b1f5161a17076c998dd58bf589f7c85b8b22919e4cc8d5c',
+  'package.json': 'd3d300ad605de18decfa2b23474c241a946d90827972193729f7f7135ba1a2a0',
   'index.cjs': 'd425560a7f57d16ad12f0464981b40101c8ed6f4ec30deee05bab1e6dafade39',
-  'iroh.darwin-arm64.node': 'e56045238f76664184eb17a33717bafcdbdc1792bffbd52a34aa9d36deaa2bad',
+  'iroh.darwin-arm64.node': '01869f740304bdf887c27734a56fcab8e93455b771658bf263c9c9ab310f1716',
 }
 const chronoErrors = []
 try {
@@ -35,8 +35,8 @@ try {
     if (digest !== expected) throw Error(`Heapless disposition hash differs for ${filename}`)
   }
   const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'))
-  if (manifest.name !== '@natewalton/iroh-direct' || manifest.version !== '0.1.0-experimental.3') {
-    throw Error('Heapless disposition is bound to @natewalton/iroh-direct@0.1.0-experimental.3')
+  if (manifest.name !== '@natewalton/iroh-direct' || manifest.version !== '0.1.0-experimental.4') {
+    throw Error('Heapless disposition is bound to @natewalton/iroh-direct@0.1.0-experimental.4')
   }
   if (JSON.stringify(manifest.os) !== JSON.stringify(['darwin']) || JSON.stringify(manifest.cpu) !== JSON.stringify(['arm64'])) {
     throw Error('Heapless disposition is bound to the darwin-arm64 addon')

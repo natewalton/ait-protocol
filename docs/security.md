@@ -443,7 +443,7 @@ Nate approved the nine individual determinations after independent review on Nov
 
 ### URL origin analysis for experimental.3
 
-The November 22 audit identified [RUSTSEC-2026-0592](https://github.com/RustSec/advisory-db/blob/main/crates/url/RUSTSEC-2026-0592.md) in url 2.5.8. Independent review of the 355 target-resolved crate directories and FFI found no caller or function reference to Url::origin or quirks::origin outside the url crate. The active determination covers only the exact experimental.3 macOS ARM artifact and expires December 10, 2026. The audit retains unknown severity. The next native build can take the compatible upstream url 2.5.9 patch.
+The November 22 audit identified [RUSTSEC-2026-0592](https://github.com/RustSec/advisory-db/blob/main/crates/url/RUSTSEC-2026-0592.md) in url 2.5.8. Independent review of the 355 target-resolved crate directories and FFI found no caller or function reference to Url::origin or quirks::origin outside the url crate. The active determination covers only the exact experimental.3 macOS ARM artifact and expires December 10, 2026. The audit retains unknown severity. The next native build can take the compatible upstream url 2.5.9 patch. Transport experimental.4 updates url to 2.5.9, which fixes it, and curve25519-dalek to 5.1.0, which fixes RUSTSEC-2026-0620.
 
 ### Reviewing upstream High risk
 
@@ -460,6 +460,13 @@ equivalence with the unsupported graph is not an approval requirement. Review
 new capabilities, reachable inputs and configuration changes for material risk,
 and flag those changes for discussion. The gate verifies scope and record
 completeness. Reviewers establish the underlying factual claims.
+
+On December 3, 2026, Nate retired stable `v0.1.45`, `v0.1.46-peer.1` and
+`v0.1.46-peer.2` from the supported inventory. npm audit reports their pinned
+fast-xml-parser 5.7.3 (GHSA-7cfw-w2rf-f3jc, moderate) with a lower severity on
+its dependent `@aws-sdk/xml-builder`, which the checker rejects as inconsistent,
+so their assessment cannot complete. All three are superseded, and none is a
+baseline for an accepted risk.
 
 The candidate fingerprint includes the committed tree except this register,
 so reviewing or renewing the register can leave the tested code identity
@@ -493,23 +500,8 @@ source commit, source-lock digest and exact crate path/version.
   "schemaVersion": 1,
   "supportedReleases": [
     {
-      "tag": "v0.1.45",
-      "commit": "c976d1b29740784456803cee21da116ee5dea7d2",
-      "exposure": "local"
-    },
-    {
       "tag": "v0.1.46",
       "commit": "8cadfd3d7bbd54c46622ebe120678911d73986fb",
-      "exposure": "local-and-approved-peer"
-    },
-    {
-      "tag": "v0.1.46-peer.1",
-      "commit": "e16094956f1d122a89b6090cc4ef1224ea56cfd9",
-      "exposure": "local-and-approved-peer"
-    },
-    {
-      "tag": "v0.1.46-peer.2",
-      "commit": "3fe1681b06f2de0fa98402f0dac5594dee7a62ba",
       "exposure": "local-and-approved-peer"
     },
     {
@@ -567,6 +559,16 @@ source commit, source-lock digest and exact crate path/version.
       "sourceCommit": "d50c2b7de23ac8872db630056897742518d9706d",
       "sourceRepo": "https://github.com/natewalton/iroh-ffi",
       "lockDigest": "sha256:3423a54d6c121664edc1f6b6af7339183e23a1fbcc3c1322b5f408ec72194653",
+      "target": "aarch64-apple-darwin"
+    },
+    {
+      "package": "@natewalton/iroh-direct",
+      "version": "0.1.0-experimental.4",
+      "url": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-direct-v0.1.0-experimental.4/natewalton-iroh-direct-0.1.0-experimental.4.tgz",
+      "digest": "sha256:1130e8afe151cde66093590bf1e1cce91fc876d170b115be222a4d9b1b14329d",
+      "sourceCommit": "cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
+      "sourceRepo": "https://github.com/natewalton/iroh-ffi",
+      "lockDigest": "sha256:e8c00b6fe4c3da41f49093d024225814849f33f44da9e6ebc023d55a5e415c9a",
       "target": "aarch64-apple-darwin"
     }
   ],
@@ -734,7 +736,7 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-10-23T18:26:52Z"
     },
     {
-      "id": "rust-RUSTSEC-2026-0543-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0543-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "chrono",
@@ -747,20 +749,20 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "The exact locked number0_iroh graph for aarch64-apple-darwin excludes Chrono and WMI. The Windows target resolves Chrono through WMI. The immutable published package is macOS arm64 only, and the regression binds the candidate loading chain to those reviewed bytes. Full source lock scanning remains in force.",
+      "reason": "The exact locked number0_iroh graph for aarch64-apple-darwin excludes Chrono and WMI. The Windows target resolves Chrono through WMI. The immutable published package is macOS arm64 only, and the regression binds the candidate loading chain to those reviewed bytes. Full source lock scanning remains in force. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:chrono@0.4.45",
-          "dependencyFingerprint": "sha256:9727198d9bc4712a37efc87c3fa3db5a65d32b8acf6630934adbe7fd5f0bfa27"
+          "dependencyFingerprint": "sha256:a5ff0d0315b040939c936bcedc238cab819dc79478849091ff59600199181863"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0543.html",
         "https://github.com/natewalton/ait-protocol/issues/78",
-        "https://github.com/natewalton/iroh-ffi/blob/d50c2b7de23ac8872db630056897742518d9706d/iroh-js/build-package.sh"
+        "https://github.com/natewalton/iroh-ffi/blob/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e/iroh-js/build-package.sh"
       ],
       "regressions": [
         {
@@ -770,7 +772,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2023-0089-experimental3",
+      "id": "rust-RUSTSEC-2023-0089-experimental4",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "atomic-polyfill",
@@ -783,14 +785,14 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-11",
       "expiresOn": "2026-12-10",
-      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass.",
+      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:atomic-polyfill@1.0.3",
-          "dependencyFingerprint": "sha256:9895b9a0700abe45880a744a3c0ee9efecc48c2975837a7c80cfefd78729bcf4"
+          "dependencyFingerprint": "sha256:347ff9a69009256cef825a44cc14d3826b0aae03a195b961556f8311d8d2a904"
         }
       ],
       "evidence": [
@@ -799,7 +801,7 @@ source commit, source-lock digest and exact crate path/version.
       "regressions": []
     },
     {
-      "id": "rust-RUSTSEC-2026-0374-experimental3",
+      "id": "rust-RUSTSEC-2026-0374-experimental4",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "basic-toml",
@@ -812,14 +814,14 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-11",
       "expiresOn": "2026-12-10",
-      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass.",
+      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:basic-toml@0.1.10",
-          "dependencyFingerprint": "sha256:c6f8b2560457c75740c017ce4641f9fe5d76aac6bf4b968db5754248e35c6604"
+          "dependencyFingerprint": "sha256:803fad0eefaeb227c9860f894c8d3828230a250e10e8f0a7b8c5a3ef7ecc1105"
         }
       ],
       "evidence": [
@@ -828,7 +830,7 @@ source commit, source-lock digest and exact crate path/version.
       "regressions": []
     },
     {
-      "id": "rust-RUSTSEC-2024-0436-experimental3",
+      "id": "rust-RUSTSEC-2024-0436-experimental4",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "paste",
@@ -841,14 +843,14 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-11",
       "expiresOn": "2026-12-10",
-      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass.",
+      "reason": "Reviewed unmaintained notice in the conservative full-workspace transport Cargo audit. No vulnerability or CVSS score is inferred from maintenance status. Retain this exact locked component for the focused patch; new vulnerability reports, changed source/component identities or expiry require fresh review. No target-based exclusion is used to obtain a pass. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:paste@1.0.15",
-          "dependencyFingerprint": "sha256:e4ebb60066163f54b81e6f54b4eaf3c6858218ab44b7b0b24a70105636e83b27"
+          "dependencyFingerprint": "sha256:382aaae19c1aa6bb8c1745d2a4856607a8fa13f2ff90cf4a79e91d15f0d079c6"
         }
       ],
       "evidence": [
@@ -1056,7 +1058,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1078,7 +1080,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1102,7 +1104,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1124,7 +1126,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1222,7 +1224,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1244,7 +1246,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1379,7 +1381,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1401,7 +1403,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1425,7 +1427,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1447,7 +1449,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1724,12 +1726,12 @@ source commit, source-lock digest and exact crate path/version.
       "advisory": "GHSA-3g3m-2fjr-6pw4",
       "reviewedSeverity": "moderate",
       "advisoryStatus": "active",
-      "advisoryRevision": "2026-10-30T23:09:15Z",
+      "advisoryRevision": "2026-11-30T15:53:23Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
+      "reviewedOn": "2026-12-02",
       "expiresOn": "2026-12-10",
-      "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed.",
+      "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed. Re-reviewed on December 2, 2026 after the advisory's November 30 revision; the Gaxios runtime still never loads Rimraf, Glob or Minimatch. Nate approved this decision on December 2, 2026.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1788,6 +1790,42 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
+      "id": "telemetry-unused-minimatch-escape",
+      "ecosystem": "npm",
+      "workspace": "pds",
+      "package": "minimatch",
+      "version": "9.0.9",
+      "advisory": "GHSA-c859-jr93-m5j4",
+      "reviewedSeverity": "moderate",
+      "advisoryStatus": "active",
+      "advisoryRevision": "2026-12-01T18:06:48Z",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-02",
+      "expiresOn": "2026-12-10",
+      "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code never loads or calls Rimraf, Glob or Minimatch, so minimatch.escape() is never reached. The fixed release is Minimatch 11.0.8, outside Rimraf 5's declared range; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 2, 2026.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "node_modules/rimraf/node_modules/minimatch",
+          "dependencyFingerprint": "sha256:5a522fab73159d053e64dc463e2a036ec275e0ebcfff90e5f45e40bc0b95a7f4"
+        }
+      ],
+      "evidence": [
+        "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+        "https://registry.npmjs.org/gaxios/7.1.3",
+        "https://github.com/natewalton/ait-protocol/issues/75"
+      ],
+      "regressions": [
+        {
+          "path": "pds/scripts/dependency-security-test.mjs",
+          "check": "telemetry-unused-glob"
+        }
+      ]
+    },
+    {
       "id": "mcp-zod-GHSA-mrhx-c7xc-m3w5",
       "ecosystem": "npm",
       "workspace": "mcp",
@@ -1801,7 +1839,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer explicitly approved the independently reviewed temporary MCP availability-risk exception on November 19 through December 10. Supported upstream Zod 3 remains vulnerable. Local PDS HTTP responses can reach DID-document array validation without a complete response/work bound, potentially exhausting or terminating MCP or aitty. Existing stdio controls do not establish HTTP-response mitigation. No dependency override, custom validator or partial Lex migration is proposed. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry.",
+      "reason": "Maintainer explicitly approved the independently reviewed temporary MCP availability-risk exception on November 19 through December 10. Supported upstream Zod 3 remains vulnerable. Local PDS HTTP responses can reach DID-document array validation without a complete response/work bound, potentially exhausting or terminating MCP or aitty. Existing stdio controls do not establish HTTP-response mitigation. No dependency override, custom validator or partial Lex migration is proposed. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1836,7 +1874,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:f8220c8635bdde1c342f903b5221d8b0f5218ba685fadcfcfce1284df2cdbd55",
+        "candidateTree": "sha256:4b0eb33f581618d30c7c9cf34496dc842ccc4b839d5f00247d8a6ee28240dc5f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1846,7 +1884,7 @@ source commit, source-lock digest and exact crate path/version.
       }
     },
     {
-      "id": "rust-RUSTSEC-2026-0578-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0578-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -1859,19 +1897,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. The locked 0.7.17 source has no zeroize feature, dependency or implementation; affected SortedLinkedList::zeroize is absent. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. The locked 0.7.17 source has no zeroize feature, dependency or implementation; affected SortedLinkedList::zeroize is absent. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0578.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -1882,7 +1920,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0579-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0579-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -1895,19 +1933,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Locked 0.7.17 Deque has no TryFrom implementation. RustSec bounds the affected function to >=0.9.2,<0.9.4. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Locked 0.7.17 Deque has no TryFrom implementation. RustSec bounds the affected function to >=0.9.2,<0.9.4. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0579.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -1918,7 +1956,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0576-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0576-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -1931,19 +1969,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. IndexMap::truncate does not exist in locked heapless 0.7.17. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. IndexMap::truncate does not exist in locked heapless 0.7.17. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0576.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -1954,7 +1992,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0581-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0581-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -1967,19 +2005,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Deque::make_contiguous does not exist in locked heapless 0.7.17. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Deque::make_contiguous does not exist in locked heapless 0.7.17. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0581.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -1990,7 +2028,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0580-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0580-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -2003,19 +2041,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected cas Treiber stack is available in source, but Postcard has no pool/Pool/stack use. No concurrent pool operation is reachable in this exact artifact. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected cas Treiber stack is available in source, but Postcard has no pool/Pool/stack use. No concurrent pool operation is reachable in this exact artifact. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0580.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -2026,7 +2064,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0577-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0577-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -2039,19 +2077,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected Deque/HistoryBuffer/IndexMap clearing and Vec::IntoIter dropping exist, but Postcard uses none of those paths. Its concrete Heapless serialization buffer is Vec<u8>; u8 has no panicking destructor. No affected iterator is created. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected Deque/HistoryBuffer/IndexMap clearing and Vec::IntoIter dropping exist, but Postcard uses none of those paths. Its concrete Heapless serialization buffer is Vec<u8>; u8 has no panicking destructor. No affected iterator is created. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0577.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -2062,7 +2100,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0574-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0574-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -2075,19 +2113,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected FindMut::pop exists in 0.7.17, but its only compiled dependency consumer Postcard has no SortedLinkedList/FindMut/find_mut use. No path into the exact artifact. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected FindMut::pop exists in 0.7.17, but its only compiled dependency consumer Postcard has no SortedLinkedList/FindMut/find_mut use. No path into the exact artifact. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0574.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -2098,7 +2136,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0575-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0575-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -2111,19 +2149,19 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected SPSC peek ordering exists, but Postcard has no spsc/Queue/Consumer/peek use. Concurrent queue use cannot be reached from the exact artifact. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected SPSC peek ordering exists, but Postcard has no spsc/Queue/Consumer/peek use. Concurrent queue use cannot be reached from the exact artifact. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0575.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
@@ -2134,7 +2172,7 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
-      "id": "rust-RUSTSEC-2026-0582-experimental3-darwin-arm64",
+      "id": "rust-RUSTSEC-2026-0582-experimental4-darwin-arm64",
       "ecosystem": "rust",
       "workspace": "appview",
       "package": "heapless",
@@ -2147,60 +2185,25 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@ait-developer",
       "reviewedOn": "2026-11-21",
       "expiresOn": "2026-12-10",
-      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected large IndexMap insert invariant exists, but Postcard FnvIndexMap references are test-only and no production Heapless map is instantiated. This determination binds only experimental.3 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity.",
+      "reason": "Independently reviewed and approved by Nate on November 22, 2026. Affected large IndexMap insert invariant exists, but Postcard FnvIndexMap references are test-only and no production Heapless map is instantiated. This determination binds only experimental.4 macOS ARM source/lock/features/loader/addon. It does not fix the crate or assign a severity. Rebound on December 3, 2026 to experimental.4, which changes only pin-project-lite (yanked 0.2.17 to 0.2.19), url (2.5.8 to 2.5.9), form_urlencoded (1.2.2 to 1.2.3) and curve25519-dalek (5.0.0 to 5.1.0) in the lock; Nate approved carrying this determination to that artifact.",
       "exposures": [
         "local-and-approved-peer"
       ],
       "components": [
         {
           "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:heapless@0.7.17",
-          "dependencyFingerprint": "sha256:417650ee7c137d8b90b83b76041dac2192105179fa95a2d5abb99aa64be83e01"
+          "dependencyFingerprint": "sha256:f7e95a18d6c4069452282f462c68a5f1fce744940246d698664b1877aa4d1a32"
         }
       ],
       "evidence": [
         "https://rustsec.org/advisories/RUSTSEC-2026-0582.html",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d",
+        "https://github.com/natewalton/iroh-ffi/tree/cbfa94afb4236ac6ed4e3d1106be402c5d56a02e",
         "https://docs.rs/crate/heapless/0.7.17/source/"
       ],
       "regressions": [
         {
           "path": "bin/chrono-macos-artifact-test.mjs",
           "check": "heapless-unaffected-artifact"
-        }
-      ]
-    },
-    {
-      "id": "rust-RUSTSEC-2026-0592-experimental3-darwin-arm64",
-      "ecosystem": "rust",
-      "workspace": "appview",
-      "package": "url",
-      "version": "2.5.8",
-      "advisory": "RUSTSEC-2026-0592",
-      "reviewedSeverity": "unknown",
-      "advisoryStatus": "active",
-      "advisoryRevision": "sha256:35db8680c21f7f91be34e095802e29d6897cca83d3da8b7a1f86f8dc0a662562",
-      "decision": "non-applicable",
-      "owner": "@ait-developer",
-      "reviewedOn": "2026-11-22",
-      "expiresOn": "2026-12-10",
-      "reason": "Nate approved this exact-artifact determination after independent AIT Skills review. The exact macOS ARM artifact contains url 2.5.8, but the locked target dependency sources and FFI contain no caller of Url::origin or quirks::origin. Bind this determination to the reviewed artifact bytes and locked source graph. The advisory remains unscored.",
-      "exposures": [
-        "local-and-approved-peer"
-      ],
-      "components": [
-        {
-          "path": "appview/node_modules/@natewalton/iroh-direct/Cargo.lock:url@2.5.8",
-          "dependencyFingerprint": "sha256:337b08425800775f78a7b79b0e39a6b6d87091e0b77e8e740ee8dda147a09439"
-        }
-      ],
-      "evidence": [
-        "https://github.com/RustSec/advisory-db/blob/main/crates/url/RUSTSEC-2026-0592.md",
-        "https://github.com/natewalton/iroh-ffi/tree/d50c2b7de23ac8872db630056897742518d9706d"
-      ],
-      "regressions": [
-        {
-          "path": "bin/chrono-macos-artifact-test.mjs",
-          "check": "chrono-macos-artifact"
         }
       ]
     }

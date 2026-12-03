@@ -455,6 +455,13 @@ new capabilities, reachable inputs and configuration changes for material risk,
 and flag those changes for discussion. The gate verifies scope and record
 completeness. Reviewers establish the underlying factual claims.
 
+On December 3, 2026, Nate retired stable `v0.1.45`, `v0.1.46-peer.1` and
+`v0.1.46-peer.2` from the supported inventory. npm audit reports their pinned
+fast-xml-parser 5.7.3 (GHSA-7cfw-w2rf-f3jc, moderate) with a lower severity on
+its dependent `@aws-sdk/xml-builder`, which the checker rejects as inconsistent,
+so their assessment cannot complete. All three are superseded, and none is a
+baseline for an accepted risk.
+
 The candidate fingerprint includes the committed tree except this register,
 so reviewing or renewing the register can leave the tested code identity
 intact. The gate checks the baseline against the supported release inventory
@@ -487,23 +494,8 @@ source commit, source-lock digest and exact crate path/version.
   "schemaVersion": 1,
   "supportedReleases": [
     {
-      "tag": "v0.1.45",
-      "commit": "c976d1b29740784456803cee21da116ee5dea7d2",
-      "exposure": "local"
-    },
-    {
       "tag": "v0.1.46",
       "commit": "8cadfd3d7bbd54c46622ebe120678911d73986fb",
-      "exposure": "local-and-approved-peer"
-    },
-    {
-      "tag": "v0.1.46-peer.1",
-      "commit": "e16094956f1d122a89b6090cc4ef1224ea56cfd9",
-      "exposure": "local-and-approved-peer"
-    },
-    {
-      "tag": "v0.1.46-peer.2",
-      "commit": "3fe1681b06f2de0fa98402f0dac5594dee7a62ba",
       "exposure": "local-and-approved-peer"
     },
     {

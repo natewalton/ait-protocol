@@ -26,7 +26,7 @@
     "multiformats": "13.4.2",
     "undici": "8.12.4",
     "@natewalton/iroh-direct": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-direct-v0.1.0-experimental.3/natewalton-iroh-direct-0.1.0-experimental.3.tgz",
-    "ws": "8.21.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.0",

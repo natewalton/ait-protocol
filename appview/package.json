@@ -25,7 +25,7 @@
     "dotenv": "^16.4.0",
     "multiformats": "13.4.2",
     "undici": "8.12.4",
-    "@natewalton/iroh-direct": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-direct-v0.1.0-experimental.3/natewalton-iroh-direct-0.1.0-experimental.3.tgz",
+    "@natewalton/iroh-direct": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-direct-v0.1.0-experimental.4/natewalton-iroh-direct-0.1.0-experimental.4.tgz",
     "ws": "8.23.1"
   },
   "devDependencies": {

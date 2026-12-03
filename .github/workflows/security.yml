@@ -81,6 +81,7 @@ jobs:
           node mcp/scripts/claude-background-test.mjs
           node mcp/scripts/claude-delivery-owner-test.mjs
           node mcp/scripts/channel-sink-test.mjs
+          node mcp/scripts/codex-mcp-readiness-test.mjs
           node pds/scripts/default-mail-scope-test-test.mjs
           node pds/scripts/default-mail-scope-test.mjs --candidate "$GITHUB_WORKSPACE" --json
           node pds/scripts/xml-parser-test.cjs

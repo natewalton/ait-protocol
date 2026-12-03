@@ -15,7 +15,7 @@
     "@atproto/syntax": "0.7.7",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "dotenv": "^16.4.0",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -234,10 +234,13 @@ export class AppServerClient {
   //
   // Readiness is protocol-driven, never elapsed-time-driven: take the server's
   // status snapshot, then wait without a deadline for terminal status events
-  // for exactly the runtimes reported as notStarted/starting. The connection
-  // closing rejects the wait and lets the host's reconnect supervisor retry.
-  // Returns the initially pending names so production validation can distinguish
-  // an exercised gate from an already-settled no-op.
+  // for exactly the runtimes that are starting: reported as starting in the
+  // snapshot, or whose latest startup event is starting. A notStarted runtime
+  // has no startup round in progress (Codex starts some plugin servers lazily
+  // and never emits an event for them on resume), so it never holds the gate.
+  // The connection closing rejects the wait and lets the host's reconnect
+  // supervisor retry. Returns the initially pending names so production
+  // validation can distinguish an exercised gate from an already-settled no-op.
   async waitForMcpStartup(threadId: string): Promise<string[]> {
     const observed = new Map<string, McpServerStatusUpdatedEvent['status']>()
     let wake: (() => void) | null = null
@@ -280,15 +283,20 @@ export class AppServerClient {
           throw err
         }
         for (const status of response.data) {
-          if (status.runtimeStatus === 'notStarted' || status.runtimeStatus === 'starting') {
-            pending.add(status.name)
-          }
+          if (status.runtimeStatus === 'starting') pending.add(status.name)
         }
         cursor = response.nextCursor ?? null
       } while (cursor)
 
+      const addObservedStarting = () => {
+        for (const [name, status] of observed) {
+          if (status === 'starting') pending.add(name)
+        }
+      }
+      addObservedStarting()
       const initiallyPending = [...pending].sort()
       for (;;) {
+        addObservedStarting()
         for (const name of pending) {
           const status = observed.get(name)
           if (status === 'ready' || status === 'failed' || status === 'cancelled') {

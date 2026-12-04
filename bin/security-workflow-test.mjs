@@ -38,7 +38,58 @@ assert.match(publishBuild, /for workspace in plc pds appview mcp/);
 assert.match(publishBuild, /npm --prefix appview run build/);
 assert.match(publishBuild, /npm --prefix mcp run build/);
 assert.doesNotMatch(publishBuild, /peer-link-test|upgrade-compatibility-test|check-advisories-test/);
-const securityValidate = step(security, 'Test candidate security boundaries');
+// Security checks run as parallel lanes after one shared install step. Read
+// them together so every required gate is still asserted exactly as before.
+const securityLanes = ['core', 'sessions', 'peer'];
+const securityValidate = [
+  step(security, 'Install candidate workspaces'),
+  ...securityLanes.map(lane => step(security, `Test candidate security boundaries (${lane})`)),
+].join('\n');
+// Main has no peer lane, so every gate that must run on main belongs to core
+// or sessions specifically, not merely somewhere in the workflow.
+const coreLane = step(security, 'Test candidate security boundaries (core)');
+const sessionsLane = step(security, 'Test candidate security boundaries (sessions)');
+for (const command of [
+  'node pds/scripts/upgrade-compatibility-test.mjs --baseline "$baseline"',
+  'node mcp/scripts/stack-migration-test.mjs',
+  'node appview/scripts/identity-fetch-test.mjs',
+  'node mcp/scripts/list-tools-test.mjs',
+  'node appview/scripts/operator-identity-test.mjs',
+  'node bin/managed-ports-test.mjs',
+  'node pds/scripts/default-mail-scope-test-test.mjs',
+  'node pds/scripts/default-mail-scope-test.mjs --candidate "$GITHUB_WORKSPACE" --json',
+  'node pds/scripts/xml-parser-test.cjs',
+  'node pds/scripts/dependency-security-test.mjs --candidate "$GITHUB_WORKSPACE" --json',
+  'node bin/check-advisories-test.mjs',
+  'node bin/security-workflow-test.mjs',
+  'node bin/check-native-advisories-test.mjs',
+  'bin/check-advisories.sh --candidate "$GITHUB_WORKSPACE" --configuration managed-default-json',
+]) assert.ok(coreLane.includes(command), `core lane runs: ${command}`);
+for (const command of [
+  'node appview/scripts/startup-readiness-test.mjs',
+  'node mcp/scripts/push-mode-test.mjs',
+  'node mcp/scripts/join-experience-test.mjs',
+  'node mcp/scripts/handles-test.mjs',
+  'node mcp/scripts/claude-background-test.mjs',
+  'node mcp/scripts/claude-delivery-owner-test.mjs',
+  'node mcp/scripts/channel-sink-test.mjs',
+  'node mcp/scripts/codex-mcp-readiness-test.mjs',
+]) assert.ok(sessionsLane.includes(command), `sessions lane runs: ${command}`);
+assert.match(security, /git diff --name-only --no-renames "\$BASE_SHA" HEAD/);
+for (const lane of securityLanes) {
+  assert.match(security, new RegExp(`- name: Test candidate security boundaries \\(${lane}\\)\n        if: matrix\\.lane == '${lane}'\n`));
+}
+assert.match(security, /lane: \$\{\{ fromJSON\(github\.base_ref == 'build\/private-peer-integration' && '\["core","sessions","peer"\]' \|\| '\["core","sessions"\]'\) \}\}/);
+assert.match(security, /fail-fast: false/);
+// The required check must fail closed: a skipped, failed or cancelled lane for
+// a relevant change, or a failed relevance decision, cannot report success.
+const gate = security.slice(security.indexOf('\n  security:\n'), security.indexOf('\n  node-26:\n'));
+assert.match(gate, /name: Security checks\n    needs: \[relevance, lanes\]\n    if: always\(\)/);
+const gateShell = step(gate, 'Require every relevant security lane');
+assert.match(gateShell, /test "\$RELEVANCE_RESULT" = success/);
+assert.match(gateShell, /true\) test "\$LANES_RESULT" = success ;;/);
+assert.match(gate, /RELEVANCE_RESULT: \$\{\{ needs\.relevance\.result \}\}/);
+assert.match(gate, /LANES_RESULT: \$\{\{ needs\.lanes\.result \}\}/);
 for (const block of [validate, securityValidate]) {
   assert.match(block, /git archive b4ea412c50caf3a21f5e270f65b20906dc76f0de pds/);
   assert.match(block, /npm --prefix "\$baseline\/pds" ci --no-audit/);
@@ -67,7 +118,8 @@ assert.ok(!/pull_request_target|schedule:|issues: write|contents: write/.test(se
 assert.match(security, /permissions:\n  contents: read/);
 assert.match(security, /persist-credentials: false/);
 assert.ok(!/pull_request:\n\s+paths:/.test(security), 'path-filtered required checks can remain pending');
-assert.match(security, /if: steps\.changes\.outputs\.relevant == 'true'/);
+assert.match(security, /relevant: \$\{\{ steps\.changes\.outputs\.relevant \}\}/);
+assert.match(security, /needs: relevance\n    if: needs\.relevance\.outputs\.relevant == 'true'/);
 assert.match(security, /bin\/check-advisories\.sh --candidate "\$GITHUB_WORKSPACE"/);
 console.log('ok - workflow requires candidate tests at preparation and fresh advisory gates at publication');
 
@@ -247,5 +299,18 @@ if (command === 'git') {
     assert.equal(readFileSync(path.join(result.directory, 'output'), 'utf8').trim(), `relevant=${expected}`);
   }
   console.log('ok - extracted PR relevance shell handles noop, sensitive paths and a large diff');
+  for (const [relevance, relevant, lanes, expected] of [
+    ['success', 'true', 'success', 0], ['success', 'true', 'failure', 1], ['success', 'true', 'cancelled', 1],
+    ['success', 'true', 'skipped', 1], ['success', 'false', 'skipped', 0], ['failure', '', 'skipped', 1],
+    ['cancelled', '', 'skipped', 1],
+    ['success', '', 'skipped', 1], ['success', 'yes', 'skipped', 1],
+  ]) {
+    const result = spawnSync('bash', ['-c', gateShell], {
+      env: { PATH: process.env.PATH, RELEVANCE_RESULT: relevance, RELEVANT: relevant, LANES_RESULT: lanes },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, expected, `gate ${relevance}/${relevant}/${lanes}`);
+  }
+  console.log('ok - extracted required-check gate fails closed for failed, cancelled or skipped relevant lanes');
   console.log('PASS: safe extracted-workflow fixtures; no hosted execution, GitHub settings or release mutation');
 } finally { rmSync(scratch, { recursive: true, force: true }); }

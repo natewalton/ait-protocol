@@ -1001,7 +1001,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1023,7 +1023,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1047,7 +1047,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1069,7 +1069,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1167,7 +1167,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1189,7 +1189,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1324,7 +1324,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1346,7 +1346,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1370,7 +1370,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1392,7 +1392,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",
@@ -1782,7 +1782,7 @@ source commit, source-lock digest and exact crate path/version.
       "owner": "@natewalton",
       "reviewedOn": "2026-11-19",
       "expiresOn": "2026-12-10",
-      "reason": "Maintainer explicitly approved the independently reviewed temporary MCP availability-risk exception on November 19 through December 10. Supported upstream Zod 3 remains vulnerable. Local PDS HTTP responses can reach DID-document array validation without a complete response/work bound, potentially exhausting or terminating MCP or aitty. Existing stdio controls do not establish HTTP-response mitigation. No dependency override, custom validator or partial Lex migration is proposed. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry.",
+      "reason": "Maintainer explicitly approved the independently reviewed temporary MCP availability-risk exception on November 19 through December 10. Supported upstream Zod 3 remains vulnerable. Local PDS HTTP responses can reach DID-document array validation without a complete response/work bound, potentially exhausting or terminating MCP or aitty. Existing stdio controls do not establish HTTP-response mitigation. No dependency override, custom validator or partial Lex migration is proposed. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the Node 26 candidate in PR #86 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #86 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #91 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the parallel security-check candidate (0.1.53) on December 3, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
       ],
@@ -1817,7 +1817,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:7630cf593d0fdfa6e121c2a9bf662c5c880cb180ab41da062234a7f6d7bf5ed2",
+        "candidateTree": "sha256:e4719f655e5970617c8f6a0e5d022faf984cd05628fe2ac2761d9a33ed0b3063",
         "baselineCommit": "74ae204f41f1bcd7acb3e3b4a16cd2c781aa4b06",
         "reviewer": "@ait-skills-dev",
         "upstreamCheckedOn": "2026-11-21",

@@ -17,6 +17,10 @@ import { gzipSync } from 'node:zlib'
 export const BUDGETS = Object.freeze({
   version: 1, concurrent: 4, invalidElements: 64, representativeRecords: 32,
   requestMs: 2000, childMs: 45000, oldSpaceMiB: 256, rssMiB: 768,
+  // A cold Node process start (module loading on a busy hosted runner) is not a
+  // request. It gets its own allowance; every request after startup keeps
+  // requestMs.
+  startupMs: 10000,
   ordinaryResponseBytes: 512 * 1024, repoResponseBytes: 100 * 1024 * 1024,
   websocketBytes: 100 * 1024 * 1024, stdioBytes: 10 * 1024 * 1024,
   jsonNodes: 65_536, jsonDepth: 64,
@@ -424,7 +428,7 @@ async function mcpTest(oversized = true) {
   // ESM. Resolve in the candidate package's ESM context to observe its class.
   const stdioURL = execFileSync(process.execPath, ['--input-type=module', '-e',
     'console.log(import.meta.resolve("@modelcontextprotocol/sdk/server/stdio.js"))'], {
-    cwd: path.join(candidate, 'mcp'), encoding: 'utf8', timeout: BUDGETS.requestMs,
+    cwd: path.join(candidate, 'mcp'), encoding: 'utf8', timeout: BUDGETS.startupMs,
   }).trim()
   const observer = path.join(process.env.HOME, 'observe-stdio.mjs')
   fs.writeFileSync(observer, `import {StdioServerTransport} from ${JSON.stringify(stdioURL)};
@@ -461,17 +465,17 @@ process.on('message',async message=>{if(message?.type!=='security-memory')return
     }
   })
   server.stderr.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-4096) })
-  const responseFor = (id, method) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(Error(`MCP ${method} timeout; ${diagnostics}`)) }, BUDGETS.requestMs)
+  const responseFor = (id, method, ms = BUDGETS.requestMs) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(Error(`MCP ${method} timeout; ${diagnostics}`)) }, ms)
     pending.set(id, { resolve: result => { clearTimeout(timer); resolve(result) } })
   })
-  const rpc = (method, params = {}) => {
-    const id = ++nextId, response = responseFor(id, method)
+  const rpc = (method, params = {}, ms = BUDGETS.requestMs) => {
+    const id = ++nextId, response = responseFor(id, method, ms)
     server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
     return response
   }
   try {
-    await measured('mcp-initialize', () => rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'security-fixture', version: '1' } }))
+    await measured('mcp-initialize', () => rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'security-fixture', version: '1' } }, BUDGETS.startupMs), BUDGETS.startupMs)
     server.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
     const tools = await measured('mcp-valid-tools-list', () => rpc('tools/list'))
     check(tools.result?.tools?.some(t => t.name === 'getTimeline'), 'actual AIT MCP did not expose tools')
@@ -554,7 +558,8 @@ process.on('message',async message=>{if(message?.type!=='security-memory')return
     server.stdin.destroy()
     if (server.exitCode === null && server.signalCode === null) { server.kill('SIGKILL'); await once(server, 'exit') }
   }
-  if (oversized) await measured('mcp-fresh-session-after-frame-rejection', () => mcpTest(false))
+  // A fresh session is a new process: startup allowance plus one request budget.
+  if (oversized) await measured('mcp-fresh-session-after-frame-rejection', () => mcpTest(false), BUDGETS.startupMs + BUDGETS.requestMs)
 }
 
 async function streamBurstTest() {

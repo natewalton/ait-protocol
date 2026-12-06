@@ -1754,6 +1754,42 @@ source commit, source-lock digest and exact crate path/version.
       ]
     },
     {
+      "id": "telemetry-unused-glob-ignore-root",
+      "ecosystem": "npm",
+      "workspace": "pds",
+      "package": "glob",
+      "version": "10.5.0",
+      "advisory": "GHSA-c6wh-w8c3-cv3g",
+      "reviewedSeverity": "moderate",
+      "advisoryStatus": "active",
+      "advisoryRevision": "2026-12-04T21:47:58Z",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-06",
+      "expiresOn": "2026-12-10",
+      "reason": "Published December 4, 2026: an absolute ignore pattern is bypassed when the root or cwd path contains braces. The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch, so no ignore pattern is ever evaluated. The required source-and-parent verification binds that review to the exact published code and dependency paths, and it passed on the 0.1.54 candidates on December 6, 2026. The package remains vulnerable; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 6, 2026.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "node_modules/rimraf/node_modules/glob",
+          "dependencyFingerprint": "sha256:9920ed2808d8dbe7ed68c410db64c69c459574de31d7810369af0d42e3338fd3"
+        }
+      ],
+      "evidence": [
+        "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+        "https://registry.npmjs.org/gaxios/7.1.3",
+        "https://github.com/natewalton/ait-protocol/issues/75"
+      ],
+      "regressions": [
+        {
+          "path": "pds/scripts/dependency-security-test.mjs",
+          "check": "telemetry-unused-glob"
+        }
+      ]
+    },
+    {
       "id": "telemetry-unused-minimatch",
       "ecosystem": "npm",
       "workspace": "pds",

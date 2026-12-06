@@ -29,29 +29,48 @@ const dispositions = step(release, 'Verify and report release dispositions');
 const preparationProof = step(release, 'Verify successful preparation for publication');
 const publishBuild = step(release, 'Build candidate for fresh advisory regressions');
 const identity = step(release, 'Verify release candidate identity');
-assert.match(release, /- name: Validate candidate and run gates\n        if: inputs\.operation == 'prepare'/);
+const reuseLookup = step(release, 'Find a pull request result for identical code');
+assert.match(release, /- name: Validate candidate and run gates\n        if: inputs\.operation == 'prepare' && steps\.reuse\.outputs\.accepted != 'true'/);
+assert.match(release, /- name: Find a pull request result for identical code\n        id: reuse\n        if: inputs\.operation == 'prepare'/);
+assert.match(release, /- name: Reuse pull request test result\n        if: inputs\.operation == 'prepare' && steps\.reuse\.outputs\.accepted == 'true'/);
 assert.match(release, /- name: Verify successful preparation for publication\n        if: inputs\.operation == 'publish'/);
-assert.match(release, /- name: Build candidate for fresh advisory regressions\n        if: inputs\.operation == 'publish'/);
+// Preparation and publication both build, because the fresh advisory check
+// runs its regressions whether or not the candidate tests were reused.
+assert.match(release, /- name: Build candidate for fresh advisory regressions\n        run: \|/);
 assert.match(release, /- name: Verify and report release dispositions\n        id: dispositions/);
 assert.match(identity, /test "\$\(git rev-parse HEAD\)" = "\$GITHUB_SHA"/);
 assert.match(publishBuild, /for workspace in plc pds appview mcp/);
 assert.match(publishBuild, /npm --prefix appview run build/);
 assert.match(publishBuild, /npm --prefix mcp run build/);
-assert.doesNotMatch(publishBuild, /peer-link-test|upgrade-compatibility-test|check-advisories-test/);
-// Security checks run as parallel lanes after one shared install step. Read
-// them together so every required gate is still asserted exactly as before.
+assert.doesNotMatch(publishBuild, /peer-link-test|upgrade-compatibility-test|check-advisories-test|candidate-suite/);
+
+// One suite. bin/candidate-suite.sh is the only list of candidate tests; the
+// pull request lanes and release preparation both call it.
+const suite = readFileSync(path.join(root, 'bin/candidate-suite.sh'), 'utf8');
+function lane(name) {
+  const match = suite.match(new RegExp(`^lane_${name}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}\\n`, 'm'));
+  assert.ok(match, `suite lane: ${name}`);
+  return match[1];
+}
+// Whole lines only, so "test || true" or "test &" cannot stand in for a test.
+const commands = body => body.split('\n').map(line => line.replace(/\s+# .*$/, ''));
+const runs = (body, command) => commands(body).includes(`  ${command}`);
 const securityLanes = ['core', 'sessions', 'peer'];
-const securityValidate = [
-  step(security, 'Install candidate workspaces'),
-  ...securityLanes.map(lane => step(security, `Test candidate security boundaries (${lane})`)),
-].join('\n');
-// Main has no peer lane, so every gate that must run on main belongs to core
-// or sessions specifically, not merely somewhere in the workflow.
-const coreLane = step(security, 'Test candidate security boundaries (core)');
-const sessionsLane = step(security, 'Test candidate security boundaries (sessions)');
+const coreLane = lane('core'), sessionsLane = lane('sessions'), peerLane = lane('peer');
+// Every command release preparation or a pull request ran at v0.1.53 and
+// v0.1.53-peer.11, by lane. Main has no peer lane, so every test that must run
+// on main belongs to core or sessions.
 for (const command of [
+  '  bash -n "$f"',
+  'bin/ait-test.sh',
+  'bin/ait-uninstall-test.sh',
+  'bin/ait-update-test.sh',
+  'bin/check-single-lexicon.sh',
+  'git archive b4ea412c50caf3a21f5e270f65b20906dc76f0de pds | tar -x -C "$baseline"',
+  'npm --prefix "$baseline/pds" ci --no-audit',
   'node pds/scripts/upgrade-compatibility-test.mjs --baseline "$baseline"',
-  'node mcp/scripts/stack-migration-test.mjs',
+  '  node mcp/scripts/stack-migration-test.mjs',
+  'node appview/scripts/duplicate-follow-test.mjs',
   'node appview/scripts/identity-fetch-test.mjs',
   'node mcp/scripts/list-tools-test.mjs',
   'node appview/scripts/operator-identity-test.mjs',
@@ -63,8 +82,10 @@ for (const command of [
   'node bin/check-advisories-test.mjs',
   'node bin/security-workflow-test.mjs',
   'node bin/check-native-advisories-test.mjs',
-  'bin/check-advisories.sh --candidate "$GITHUB_WORKSPACE" --configuration managed-default-json',
-]) assert.ok(coreLane.includes(command), `core lane runs: ${command}`);
+]) assert.ok(runs(coreLane, command), `core lane runs: ${command}`);
+const syntaxChecked = coreLane.split('for f in ')[1].split('; do')[0].replace(/\\\n/g, ' ').split(/\s+/);
+assert.deepEqual(syntaxChecked, ['install.sh', 'ait', 'bin/install.sh', 'bin/update.sh', 'bin/uninstall.sh',
+  'bin/lib-mcp-holders.sh', 'bin/lib-service-pids.sh', 'bin/ait-update-test.sh', 'bin/ait-uninstall-test.sh']);
 for (const command of [
   'node appview/scripts/startup-readiness-test.mjs',
   'node mcp/scripts/push-mode-test.mjs',
@@ -73,14 +94,52 @@ for (const command of [
   'node mcp/scripts/claude-background-test.mjs',
   'node mcp/scripts/claude-delivery-owner-test.mjs',
   'node mcp/scripts/channel-sink-test.mjs',
+  'node mcp/scripts/codex-writer-ownership-test.mjs',
+  'node mcp/scripts/session-picker-test.mjs',
+  'bin/run-codex-appserver-test.sh',
+  'node mcp/scripts/codex-sink-test.mjs',
+  'node mcp/scripts/codex-recovery-test.mjs',
   'node mcp/scripts/codex-mcp-readiness-test.mjs',
-]) assert.ok(sessionsLane.includes(command), `sessions lane runs: ${command}`);
-assert.match(security, /git diff --name-only --no-renames "\$BASE_SHA" HEAD/);
-for (const lane of securityLanes) {
-  assert.match(security, new RegExp(`- name: Test candidate security boundaries \\(${lane}\\)\n        if: matrix\\.lane == '${lane}'\n`));
+  'bin/codex-native-contract-test.sh',
+]) assert.ok(runs(sessionsLane, command), `sessions lane runs: ${command}`);
+for (const command of [
+  '(cd appview && node --import tsx scripts/peer-projection-test.mjs)',
+  '(cd appview && node --import tsx scripts/peer-feed-test.mjs)',
+  '(cd appview && node --import tsx scripts/peer-lifecycle-test.mjs)',
+  '(cd mcp && node --import tsx scripts/peer-mentions-test.mjs)',
+  'node appview/scripts/peer-link-test.mjs',
+  'IROH_STOCK_BINDING="$RUNNER_TEMP/iroh-stock/node_modules/@number0/iroh/index.js" node appview/scripts/peer-link-test.mjs --policy-controls',
+  'node appview/scripts/peer-link-test.mjs --connect-bound',
+]) assert.ok(runs(peerLane, command), `peer lane runs: ${command}`);
+assert.doesNotMatch(suite, /node pds\/scripts\/mailer-security-test\.mjs/);
+assert.match(suite, /^set -euo pipefail$/m);
+// The dispatcher runs exactly the named lanes and refuses anything else.
+assert.match(suite, /    core\) lane_core ;;\n    sessions\) lane_sessions ;;\n    peer\) lane_peer ;;\n    \*\) echo "unknown lane: \$lane" >&2; exit 2 ;;/);
+for (const args of [[], ['core', 'everything']]) {
+  const refused = spawnSync('/bin/bash', ['-c', 'lane_core() { :; }; ' + suite.slice(suite.indexOf('if [ "$#" -eq 0 ]')), 'suite', ...args], { encoding: 'utf8' });
+  assert.equal(refused.status, 2, `suite refuses lanes: ${args.join(' ') || '(none)'}`);
 }
+// Callers: one lane per pull request job; every lane of the channel at preparation.
+assert.match(validate, /^set -euo pipefail\nif \[ "\$GITHUB_REF" = refs\/heads\/build\/private-peer-integration \]; then\n  bin\/candidate-suite\.sh core sessions peer\nelse\n  bin\/candidate-suite\.sh core sessions\nfi$/);
+assert.match(security, /- name: Test candidate security boundaries\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n        run: bin\/candidate-suite\.sh "\$LANE"\n/);
+assert.match(security, /- name: Check advisories for this change\n        if: matrix\.lane == 'core'\n/);
+const installStep = step(security, 'Install candidate workspaces');
+assert.ok(installStep.indexOf('npm --prefix mcp run build') > installStep.indexOf('npm --prefix "$workspace" ci --no-audit'));
+assert.ok(security.indexOf('- name: Test candidate security boundaries\n') > security.indexOf('- name: Install candidate workspaces\n'));
+assert.ok(release.indexOf('- name: Validate candidate and run gates\n') > release.indexOf('- name: Build candidate for fresh advisory regressions\n'));
+// A reused result must come from the same runner image as preparation.
+assert.match(security, /if: needs\.relevance\.outputs\.relevant == 'true'\n    runs-on: macos-26\n/);
+assert.match(release, /    runs-on: macos-26\n    outputs:\n      accepted_upstream:/);
+assert.match(reuseLookup, /const runnerLabel = 'macos-26';/);
+// The lanes record whether the tested code was the pull request head itself.
+const treeCheck = step(security, 'Compare tested tree with pull request head');
+assert.match(security, /- name: Tested tree equals pull request head\n        if: steps\.tree\.outputs\.same == 'true'\n/);
+assert.match(security, /PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+assert.match(security, /git diff --name-only --no-renames "\$BASE_SHA" HEAD/);
 assert.match(security, /lane: \$\{\{ fromJSON\(github\.base_ref == 'build\/private-peer-integration' && '\["core","sessions","peer"\]' \|\| '\["core","sessions"\]'\) \}\}/);
 assert.match(security, /fail-fast: false/);
+// A lane that may fail and still report success would make its result worthless.
+for (const workflow of [security, release]) assert.doesNotMatch(workflow, /continue-on-error/);
 // The required check must fail closed: a skipped, failed or cancelled lane for
 // a relevant change, or a failed relevance decision, cannot report success.
 const gate = security.slice(security.indexOf('\n  security:\n'), security.indexOf('\n  node-26:\n'));
@@ -90,26 +149,12 @@ assert.match(gateShell, /test "\$RELEVANCE_RESULT" = success/);
 assert.match(gateShell, /true\) test "\$LANES_RESULT" = success ;;/);
 assert.match(gate, /RELEVANCE_RESULT: \$\{\{ needs\.relevance\.result \}\}/);
 assert.match(gate, /LANES_RESULT: \$\{\{ needs\.lanes\.result \}\}/);
-for (const block of [validate, securityValidate]) {
-  assert.match(block, /git archive b4ea412c50caf3a21f5e270f65b20906dc76f0de pds/);
-  assert.match(block, /npm --prefix "\$baseline\/pds" ci --no-audit/);
-  assert.doesNotMatch(block, /node pds\/scripts\/mailer-security-test\.mjs/);
-  assert.match(block, /node pds\/scripts\/upgrade-compatibility-test\.mjs --baseline "\$baseline"/);
-  assert.match(block, /node mcp\/scripts\/stack-migration-test\.mjs/);
-  assert.match(block, /node appview\/scripts\/identity-fetch-test\.mjs/);
-  assert.match(block, /node mcp\/scripts\/list-tools-test\.mjs/);
-  assert.match(block, /node pds\/scripts\/dependency-security-test\.mjs --candidate "\$GITHUB_WORKSPACE" --json/);
-  assert.match(block, /node pds\/scripts\/xml-parser-test\.cjs/);
-  assert.match(block, /node pds\/scripts\/default-mail-scope-test\.mjs --candidate "\$GITHUB_WORKSPACE" --json/);
-  assert.ok(block.indexOf('node mcp/scripts/stack-migration-test.mjs') > block.indexOf('npm --prefix mcp run build'));
-}
+assert.ok(coreLane.indexOf('node mcp/scripts/stack-migration-test.mjs') > coreLane.indexOf('node pds/scripts/upgrade-compatibility-test.mjs'));
 const releaseJob = release.slice(release.indexOf('\n  release:\n'));
 assert.match(release, /validate:\n    if: [^\n]*inputs\.operation == 'prepare'[^\n]*inputs\.operation == 'publish'/);
 assert.match(releaseJob, /needs: validate\n    if: needs\.validate\.result == 'success'/);
 assert.match(dispositions, /bin\/check-advisories\.sh --candidate "\$GITHUB_WORKSPACE"/);
-assert.match(validate, /node bin\/check-advisories-test\.mjs/);
-assert.match(validate, /node bin\/security-workflow-test\.mjs/);
-assert.ok(release.indexOf('bin/check-advisories.sh --candidate') > release.indexOf('node pds/scripts/default-mail-scope-test.mjs'));
+assert.ok(release.indexOf('bin/check-advisories.sh --candidate') > release.indexOf('- name: Validate candidate and run gates\n'));
 assert.match(releaseJob, /ACCEPTED_UPSTREAM: \$\{\{ needs\.validate\.outputs\.accepted_upstream \}\}/);
 assert.match(release, /permissions:\n  contents: read/);
 assert.match(release, /validate:[\s\S]*?permissions:\n      contents: read\n      actions: read/);
@@ -121,10 +166,11 @@ assert.ok(!/pull_request:\n\s+paths:/.test(security), 'path-filtered required ch
 assert.match(security, /relevant: \$\{\{ steps\.changes\.outputs\.relevant \}\}/);
 assert.match(security, /needs: relevance\n    if: needs\.relevance\.outputs\.relevant == 'true'/);
 assert.match(security, /bin\/check-advisories\.sh --candidate "\$GITHUB_WORKSPACE"/);
-console.log('ok - workflow requires candidate tests at preparation and fresh advisory gates at publication');
+console.log('ok - one suite serves pull requests and preparation; fresh advisory gates at preparation and publication');
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'ait-workflow-test-'));
-const head = 'a'.repeat(40), other = 'b'.repeat(40);
+const head = 'a'.repeat(40), other = 'b'.repeat(40), pullHead = 'd'.repeat(40);
+const candidateTree = 'c'.repeat(40), otherTree = 'e'.repeat(40);
 try {
   const bin = path.join(scratch, 'bin'); mkdirSync(bin);
   const asset = path.join(scratch, 'install.sh'); writeFileSync(asset, '#!/bin/bash\nexit 0\n');
@@ -144,7 +190,15 @@ const record = () => ({ id: 91, tag_name: state.apiTag || process.env.RELEASE_TA
   assets: [{ name:'install.sh', digest:'sha256:'+(state.badDigest ? '0'.repeat(64) : process.env.DIGEST) },
     ...(state.extraAsset ? [{ name:'extra.sh' }] : [])] });
 if (command === 'git') {
-  if (args[0] === 'rev-parse') {
+  if (args[0] === 'rev-parse' && args[1].endsWith('^{tree}')) {
+    // The candidate is a merge of the pull request head unless the fixture
+    // says the head carried different code or the merge was a fast-forward.
+    const commit = args[1].slice(0, -'^{tree}'.length);
+    const same = commit === 'HEAD' || commit === process.env.HEAD || (commit === '${pullHead}' && !state.pullTreeDiffers);
+    output(same ? '${candidateTree}' : '${otherTree}');
+  } else if (args[0] === 'rev-list') {
+    output(state.fastForward ? process.env.HEAD+' ${other}' : process.env.HEAD+' ${other} ${pullHead}');
+  } else if (args[0] === 'rev-parse') {
     if (args[1] === 'HEAD') output(process.env.HEAD);
     else if (args[1].startsWith('refs/ait-release-published/')) output(state.wrongPublishedTag ? '${other}' : process.env.HEAD);
     else output(state.moved ? '${other}' : process.env.HEAD);
@@ -165,20 +219,47 @@ if (command === 'git') {
     else output(JSON.stringify(record()));
   } else if (args[0] === 'release' && args[1] === 'create') { state.draft = true; state.mutations++; if (args.includes('--notes-file')) state.releaseNotes = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8'); save(); }
   else if (args[0] === 'release' && args[1] === 'edit') { state.draft = false; state.mutations++; save(); }
+  else if (args[0] === 'api' && args.some(arg => arg.includes('/actions/')) && !(args.includes('--paginate') && args.includes('--slurp'))) fail('Actions lists must be read as slurped pages');
   else if (args[0] === 'api' && args.includes('repos/fixture/ait/actions/workflows/release.yml/runs')) {
     const run = { id: 852, run_attempt: 2, path: '.github/workflows/release.yml', event: 'workflow_dispatch',
       head_sha: process.env.HEAD, head_branch: process.env.GITHUB_REF_NAME, repository: { id: 44 },
       head_repository: { id: 44 }, status: 'completed', conclusion: 'success', ...state.run };
     output(JSON.stringify([{workflow_runs: []}, {workflow_runs: state.noPreparation ? [] : [run]}]));
   } else if (args[0] === 'api' && args.includes('repos/fixture/ait/actions/runs/852/attempts/2/jobs')) {
+    // A preparation either runs the candidate tests or reuses a pull request
+    // result, so by default the reuse step is the skipped one.
+    const skipped = [...(state.skippedSteps || ['Reuse pull request test result']), state.skippedStep];
     const job = (name, steps) => ({ name, conclusion: 'success', run_attempt: state.jobAttempt ?? 2,
       head_sha: state.jobHead || process.env.HEAD,
-      steps: steps.map(name => ({ name, conclusion: state.skippedStep === name ? 'skipped' : 'success' })) });
+      steps: steps.map(name => ({ name, conclusion: skipped.includes(name) ? 'skipped' : 'success' })) });
     output(JSON.stringify([{ jobs: [job('validate', ['Verify release candidate identity',
-      'Assess supported releases during preparation', 'Validate candidate and run gates',
+      'Assess supported releases during preparation', 'Reuse pull request test result',
+      'Build candidate for fresh advisory regressions', 'Validate candidate and run gates',
       'Verify and report release dispositions'])] }, { jobs: [job('release',
       ['Prepare exact release asset', 'Gate immutable release settings and ancestry',
        'Refuse migration-surface changes', 'Prepare inspected draft'])] }]));
+  }
+  else if (args[0] === 'api' && args.includes('repos/fixture/ait/actions/workflows/security.yml/runs')) {
+    if (state.pullLookupFails) fail('HTTP 502');
+    const tested = state.fastForward ? process.env.HEAD : '${pullHead}';
+    const run = { id: 731, run_attempt: 3, path: '.github/workflows/security.yml', event: 'pull_request',
+      head_sha: tested, head_branch: 'feature', repository: { id: 44 }, head_repository: { id: 44 },
+      status: 'completed', conclusion: 'success', pull_requests: [], ...state.pullRun };
+    // Like GitHub, return only runs for the commit that was asked about.
+    const found = !state.noPullRun && args.includes('head_sha='+tested) && args.includes('event=pull_request');
+    output(JSON.stringify([{ workflow_runs: found ? [run] : [] }]));
+  } else if (args[0] === 'api' && args.includes('repos/fixture/ait/actions/runs/731/attempts/3/jobs')) {
+    const tested = state.fastForward ? process.env.HEAD : '${pullHead}';
+    const lanes = state.pullLanes || (state.peer ? ['core', 'sessions', 'peer'] : ['core', 'sessions']);
+    const lane = name => ({ name: 'Security lane ('+name+')', conclusion: state.failedLane === name ? 'failure' : 'success',
+      run_attempt: state.earlierAttemptLane === name ? 2 : 3, head_sha: state.pullJobHead || tested,
+      labels: state.pullLabels || ['macos-26'],
+      steps: ['Set up job', 'Install candidate workspaces', 'Compare tested tree with pull request head',
+        'Tested tree equals pull request head', 'Test candidate security boundaries', 'Check advisories for this change']
+        .map(name => ({ name, conclusion: state.pullSkippedStep === name ? 'skipped' : 'success' })) });
+    const other = name => ({ name, conclusion: 'success', run_attempt: 3, head_sha: tested, labels: ['ubuntu-latest'], steps: [] });
+    output(JSON.stringify([{ jobs: [other('Security relevance'), other('Node 26 compatibility')] },
+      { jobs: [...lanes.map(lane), other('Security checks')] }]));
   }
   else if (args[0] === 'api' && args[1].endsWith('/releases/latest')) {
     if (args.includes('--jq')) output(state.changedStableLatest && !state.draft ? '18' : '17'); else output(JSON.stringify(record()));
@@ -198,7 +279,7 @@ if (command === 'git') {
         GITHUB_REF_NAME: peer ? 'build/private-peer-integration' : 'main', GITHUB_REPOSITORY: 'fixture/ait',
         GITHUB_REPOSITORY_ID: '44', GITHUB_SHA: head,
         RELEASE_TAG: peer ? 'v0.1.46-peer.3' : 'v0.1.46', RELEASE_ASSET: asset, RUNNER_TEMP: directory,
-        ACCEPTED_UPSTREAM: JSON.stringify(overrides.accepted || []), STATE: stateFile, CALLS: callsFile, HEAD: head, DIGEST: digest, BASE_SHA: other, GITHUB_OUTPUT: path.join(directory, 'output') },
+        ACCEPTED_UPSTREAM: JSON.stringify(overrides.accepted || []), STATE: stateFile, CALLS: callsFile, HEAD: head, DIGEST: digest, BASE_SHA: other, PR_HEAD_SHA: pullHead, GITHUB_OUTPUT: path.join(directory, 'output') },
     });
     assert.ifError(result.error);
     return { ...result, state: JSON.parse(readFileSync(stateFile)),
@@ -216,7 +297,15 @@ if (command === 'git') {
       wrongJobCommit: { jobHead: other }, wrongJobAttempt: { jobAttempt: 1 },
       wrongEvent: { run: { event: 'pull_request' } },
       failed: { run: { conclusion: 'failure' } },
+      // Neither tested nor reused, and both at once, are refused.
       testsSkipped: { skippedStep: 'Validate candidate and run gates' },
+      testedAndReused: { skippedSteps: [] },
+      reusedWithoutAudit: { skippedSteps: ['Validate candidate and run gates', 'Assess supported releases during preparation'] },
+      reusedWithoutAdvisoryCheck: { skippedSteps: ['Validate candidate and run gates', 'Verify and report release dispositions'] },
+      testedWithoutAudit: { skippedStep: 'Assess supported releases during preparation' },
+      testedWithoutAdvisoryCheck: { skippedStep: 'Verify and report release dispositions' },
+      noBuild: { skippedStep: 'Build candidate for fresh advisory regressions' },
+      noIdentityCheck: { skippedStep: 'Verify release candidate identity' },
       publishedInstead: { skippedStep: 'Prepare inspected draft' },
       noMigrationCheck: { skippedStep: 'Refuse migration-surface changes' },
     })) {
@@ -225,6 +314,52 @@ if (command === 'git') {
       assert.match(refused.stderr, /No successful release preparation/, label);
       assert.equal(refused.state.mutations, 0);
     }
+    const reusedProof = runBlock(preparationProof, peer, { skippedSteps: ['Validate candidate and run gates'] });
+    assert.equal(reusedProof.status, 0, reusedProof.stderr);
+    assert.match(reusedProof.stdout, /Reusing preparation run 852, attempt 2/);
+
+    // Preparation accepts a pull request result only for identical code that
+    // passed every lane of this channel. Anything else runs the tests again.
+    const lookup = overrides => {
+      const result = runBlock(reuseLookup, peer, overrides);
+      assert.equal(result.status, 0, result.stderr);
+      return { ...result, output: readFileSync(path.join(result.directory, 'output'), 'utf8') };
+    };
+    for (const overrides of [{}, { fastForward: true }]) {
+      const accepted = lookup(overrides);
+      assert.equal(accepted.output, 'accepted=true\nrun=731\n');
+      assert.match(accepted.stdout, new RegExp(`Pull request run 731, attempt 3, passed every lane on ${overrides.fastForward ? head : pullHead}, tree ${candidateTree}`));
+    }
+    for (const [label, overrides] of Object.entries({
+      noRun: { noPullRun: true }, lookupFails: { pullLookupFails: true },
+      fork: { pullRun: { head_repository: { id: 45 } } },
+      otherRepository: { pullRun: { repository: { id: 45 } } },
+      otherWorkflow: { pullRun: { path: '.github/workflows/release.yml' } },
+      otherEvent: { pullRun: { event: 'push' } },
+      otherCommit: { pullRun: { head_sha: other } },
+      failedRun: { pullRun: { conclusion: 'failure' } },
+      unfinishedRun: { pullRun: { status: 'in_progress', conclusion: null } },
+      otherChannel: { pullLanes: peer ? ['core', 'sessions'] : ['core', 'sessions', 'peer'] },
+      missingLane: { pullLanes: ['core'] },
+      similarlyNamedLane: { pullLanes: peer ? ['core', 'sessions', 'peer-lite'] : ['core', 'sessions-lite'] },
+      repeatedLane: { pullLanes: peer ? ['core', 'sessions', 'sessions'] : ['core', 'core'] },
+      failedLane: { failedLane: 'sessions' },
+      passedOnlyInEarlierAttempt: { earlierAttemptLane: 'core' },
+      laneTestedOtherCommit: { pullJobHead: other },
+      differentTree: { pullTreeDiffers: true },
+      branchBehindBase: { pullSkippedStep: 'Tested tree equals pull request head' },
+      testsDidNotRun: { pullSkippedStep: 'Test candidate security boundaries' },
+      installDidNotRun: { pullSkippedStep: 'Install candidate workspaces' },
+      otherRunnerImage: { pullLabels: ['macos-15'] },
+      extraRunnerLabel: { pullLabels: ['macos-26', 'self-hosted'] },
+    })) {
+      const refused = lookup(overrides);
+      assert.equal(refused.output, 'accepted=false\n', label);
+      assert.match(refused.stdout, /preparation runs the tests itself/, label);
+    }
+    const asked = lookup({ pullTreeDiffers: true }).calls.filter(call => call[0] === 'gh').flat().filter(arg => arg.startsWith('head_sha='));
+    assert.deepEqual(asked, [`head_sha=${head}`], 'no result is looked up for a parent with different code');
+
     const good = runBlock(publish, peer);
     assert.equal(good.status, 0, good.stderr); assert.equal(good.state.mutations, 1);
     const edit = good.calls.find(c => c[0] === 'gh' && c[2] === 'edit');
@@ -263,6 +398,7 @@ if (command === 'git') {
   const changedLatest = runBlock(publish, true, { changedStableLatest: true });
   assert.notEqual(changedLatest.status, 0, 'peer stable-latest readback must detect an unexpected change');
   console.log('ok - extracted stable/peer prepare and publish blocks; wrong source/target/digest/channel/draft blocked before mutation');
+  console.log('ok - a pull request result is reused only for identical code, this channel, every lane, the final attempt and the same runner image');
 
   // Re-run the exact validation gate invocation with a controlled checker. The
   // source DAG above requires this fresh job result before the publication job.
@@ -299,6 +435,12 @@ if (command === 'git') {
     assert.equal(readFileSync(path.join(result.directory, 'output'), 'utf8').trim(), `relevant=${expected}`);
   }
   console.log('ok - extracted PR relevance shell handles noop, sensitive paths and a large diff');
+  for (const [overrides, expected] of [[{}, 'true'], [{ pullTreeDiffers: true }, 'false']]) {
+    const result = runBlock(treeCheck, false, overrides);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(path.join(result.directory, 'output'), 'utf8').trim(), `same=${expected}`);
+  }
+  console.log('ok - a pull request lane records whether it tested the pull request head itself');
   for (const [relevance, relevant, lanes, expected] of [
     ['success', 'true', 'success', 0], ['success', 'true', 'failure', 1], ['success', 'true', 'cancelled', 1],
     ['success', 'true', 'skipped', 1], ['success', 'false', 'skipped', 0], ['failure', '', 'skipped', 1],

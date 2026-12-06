@@ -38,14 +38,14 @@ jobs:
             echo 'Security checks: no relevant changes.'
           fi
 
-  # Independent lanes run in parallel. GitHub allows five concurrent macOS jobs
-  # per account; a paired main/peer run uses seven with node-26, so two queue
-  # briefly. Add a lane only if it shortens the longest one.
+  # Independent lanes run in parallel; bin/candidate-suite.sh lists their tests.
+  # Release preparation accepts this result for identical code, so the runner
+  # label here must equal the one in release.yml.
   lanes:
     name: Security lane (${{ matrix.lane }})
     needs: relevance
     if: needs.relevance.outputs.relevant == 'true'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -74,57 +74,33 @@ jobs:
           done
           npm --prefix appview run build
           npm --prefix mcp run build
-      - name: Test candidate security boundaries (core)
-        if: matrix.lane == 'core'
+      # Release preparation reuses this result only when the tested code is
+      # the pull request head itself. GitHub tests its merge of the branch into
+      # the base, which differs from the head when the branch is behind.
+      - name: Compare tested tree with pull request head
+        id: tree
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/ait-upgrade-baseline"
-          mkdir -p "$baseline"
-          git archive b4ea412c50caf3a21f5e270f65b20906dc76f0de pds | tar -x -C "$baseline"
-          npm --prefix "$baseline/pds" ci --no-audit
-          node pds/scripts/upgrade-compatibility-test.mjs --baseline "$baseline"
-          if [ -f appview/src/localFeed.mjs ]; then
-            node mcp/scripts/stack-migration-test.mjs
+          if [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$PR_HEAD_SHA^{tree}")" ]; then
+            echo 'same=true' >> "$GITHUB_OUTPUT"
           else
-            echo 'Peer stacks are verified by the two-PDS link journey instead.'
+            echo 'same=false' >> "$GITHUB_OUTPUT"
+            echo 'The branch is behind its base; release preparation will rerun these tests.'
           fi
-          node appview/scripts/identity-fetch-test.mjs
-          node mcp/scripts/list-tools-test.mjs
-          node appview/scripts/operator-identity-test.mjs
-          node bin/managed-ports-test.mjs
-          node pds/scripts/default-mail-scope-test-test.mjs
-          node pds/scripts/default-mail-scope-test.mjs --candidate "$GITHUB_WORKSPACE" --json
-          node pds/scripts/xml-parser-test.cjs
-          node pds/scripts/dependency-security-test.mjs --candidate "$GITHUB_WORKSPACE" --json
-          node bin/check-advisories-test.mjs
-          node bin/security-workflow-test.mjs
-          node bin/check-native-advisories-test.mjs
-          GITHUB_TOKEN="${{ github.token }}" bin/check-advisories.sh --candidate "$GITHUB_WORKSPACE" --configuration managed-default-json
-      - name: Test candidate security boundaries (sessions)
-        if: matrix.lane == 'sessions'
-        run: |
-          set -euo pipefail
-          node appview/scripts/startup-readiness-test.mjs
-          node mcp/scripts/push-mode-test.mjs
-          node mcp/scripts/join-experience-test.mjs
-          node mcp/scripts/handles-test.mjs
-          node mcp/scripts/claude-background-test.mjs
-          node mcp/scripts/claude-delivery-owner-test.mjs
-          node mcp/scripts/channel-sink-test.mjs
-          node mcp/scripts/codex-mcp-readiness-test.mjs
-      - name: Test candidate security boundaries (peer)
-        if: matrix.lane == 'peer'
-        run: |
-          set -euo pipefail
-          (cd appview && node --import tsx scripts/peer-projection-test.mjs)
-          (cd appview && node --import tsx scripts/peer-feed-test.mjs)
-          (cd appview && node --import tsx scripts/peer-lifecycle-test.mjs)
-          (cd mcp && node --import tsx scripts/peer-mentions-test.mjs)
-          brew list --versions postgresql@17 >/dev/null || brew install postgresql@17
-          node appview/scripts/peer-link-test.mjs
-          npm install --prefix "$RUNNER_TEMP/iroh-stock" --no-audit --no-fund @number0/iroh@1.2.0
-          IROH_STOCK_BINDING="$RUNNER_TEMP/iroh-stock/node_modules/@number0/iroh/index.js" node appview/scripts/peer-link-test.mjs --policy-controls
-          node appview/scripts/peer-link-test.mjs --connect-bound
+      - name: Tested tree equals pull request head
+        if: steps.tree.outputs.same == 'true'
+        run: git rev-parse 'HEAD^{tree}'
+      - name: Test candidate security boundaries
+        env:
+          LANE: ${{ matrix.lane }}
+        run: bin/candidate-suite.sh "$LANE"
+      - name: Check advisories for this change
+        if: matrix.lane == 'core'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bin/check-advisories.sh --candidate "$GITHUB_WORKSPACE" --configuration managed-default-json
 
   # The required status check. It passes only when the relevance decision
   # succeeded and, for a relevant change, every lane succeeded.

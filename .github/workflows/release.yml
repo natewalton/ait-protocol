@@ -22,7 +22,9 @@ concurrency:
 jobs:
   validate:
     if: (inputs.operation == 'prepare' || inputs.operation == 'publish') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/build/private-peer-integration')
-    runs-on: macos-latest
+    # security.yml uses the same label; an earlier result from a different
+    # runner image is not reused.
+    runs-on: macos-26
     outputs:
       accepted_upstream: ${{ steps.dispositions.outputs.accepted_upstream }}
     permissions:
@@ -86,9 +88,17 @@ jobs:
                 run.status !== 'completed' || run.conclusion !== 'success') continue;
             const jobs = api(`repos/${repo}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`)
               .flatMap(page => page.jobs);
-            if (successful(jobs, run.run_attempt, 'validate', ['Verify release candidate identity',
-                'Assess supported releases during preparation', 'Validate candidate and run gates',
-                'Verify and report release dispositions']) &&
+            const checked = ['Verify release candidate identity',
+              'Assess supported releases during preparation',
+              'Build candidate for fresh advisory regressions',
+              'Verify and report release dispositions'];
+            // The candidate tests either ran in this preparation or passed on
+            // identical code in a pull request. Exactly one must be true.
+            const tested = successful(jobs, run.run_attempt, 'validate',
+              [...checked, 'Validate candidate and run gates']);
+            const reused = successful(jobs, run.run_attempt, 'validate',
+              [...checked, 'Reuse pull request test result']);
+            if (tested !== reused &&
                 successful(jobs, run.run_attempt, 'release', ['Prepare exact release asset',
                 'Gate immutable release settings and ancestry', 'Refuse migration-surface changes',
                 'Prepare inspected draft'])) {
@@ -130,74 +140,77 @@ jobs:
             } finally { git(['worktree', 'remove', '--force', directory]); }
           }
           NODE
-      - name: Validate candidate and run gates
+      - name: Find a pull request result for identical code
+        id: reuse
         if: inputs.operation == 'prepare'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for f in install.sh ait bin/install.sh bin/update.sh bin/uninstall.sh \
-            bin/lib-mcp-holders.sh bin/lib-service-pids.sh \
-            bin/ait-update-test.sh bin/ait-uninstall-test.sh; do
-            bash -n "$f"   # one file per call: bash -n parses only its first operand
-          done
-          bin/ait-test.sh
-          bin/ait-uninstall-test.sh
-          bin/ait-update-test.sh
-          npm --prefix plc ci --prefer-offline --no-audit
-          npm --prefix pds ci --prefer-offline --no-audit
-          npm --prefix appview ci --prefer-offline --no-audit
-          npm --prefix mcp ci --prefer-offline --no-audit
-          node pds/scripts/xml-parser-test.cjs
-          npm --prefix appview run build
-          node appview/scripts/duplicate-follow-test.mjs
-          npm --prefix mcp run build
-          baseline="$RUNNER_TEMP/ait-upgrade-baseline"
-          mkdir -p "$baseline"
-          git archive b4ea412c50caf3a21f5e270f65b20906dc76f0de pds | tar -x -C "$baseline"
-          npm --prefix "$baseline/pds" ci --no-audit
-          node pds/scripts/upgrade-compatibility-test.mjs --baseline "$baseline"
-          if [ -f appview/src/localFeed.mjs ]; then
-            node mcp/scripts/stack-migration-test.mjs
-          else
-            echo 'Verified peer stack uses the actual two-PDS link journey below.'
-          fi
-          node appview/scripts/identity-fetch-test.mjs
-          node mcp/scripts/list-tools-test.mjs
-          node appview/scripts/operator-identity-test.mjs
-          node appview/scripts/startup-readiness-test.mjs
-          node bin/managed-ports-test.mjs
-          node mcp/scripts/push-mode-test.mjs
-          node mcp/scripts/join-experience-test.mjs
-          node mcp/scripts/handles-test.mjs
-          node mcp/scripts/claude-background-test.mjs
-          node mcp/scripts/claude-delivery-owner-test.mjs
-          node mcp/scripts/channel-sink-test.mjs
-          node mcp/scripts/codex-writer-ownership-test.mjs
-          node mcp/scripts/session-picker-test.mjs
-          if [ "$GITHUB_REF" = refs/heads/build/private-peer-integration ]; then
-            (cd appview && node --import tsx scripts/peer-projection-test.mjs)
-            (cd appview && node --import tsx scripts/peer-feed-test.mjs)
-            (cd appview && node --import tsx scripts/peer-lifecycle-test.mjs)
-            (cd mcp && node --import tsx scripts/peer-mentions-test.mjs)
-            brew list --versions postgresql@17 >/dev/null || brew install postgresql@17
-            node appview/scripts/peer-link-test.mjs
-            npm install --prefix "$RUNNER_TEMP/iroh-stock" --no-audit --no-fund @number0/iroh@1.2.0
-            IROH_STOCK_BINDING="$RUNNER_TEMP/iroh-stock/node_modules/@number0/iroh/index.js" node appview/scripts/peer-link-test.mjs --policy-controls
-            node appview/scripts/peer-link-test.mjs --connect-bound
-          fi
-          bin/run-codex-appserver-test.sh
-          node mcp/scripts/codex-sink-test.mjs
-          node mcp/scripts/codex-recovery-test.mjs
-          node mcp/scripts/codex-mcp-readiness-test.mjs
-          bin/codex-native-contract-test.sh
-          bin/check-single-lexicon.sh
-          node pds/scripts/default-mail-scope-test-test.mjs
-          node pds/scripts/default-mail-scope-test.mjs --candidate "$GITHUB_WORKSPACE" --json
-          node pds/scripts/dependency-security-test.mjs --candidate "$GITHUB_WORKSPACE" --json
-          node bin/check-advisories-test.mjs
-          node bin/security-workflow-test.mjs
-          node bin/check-native-advisories-test.mjs
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const { GITHUB_REPOSITORY: repo, GITHUB_REPOSITORY_ID: repositoryId,
+            GITHUB_REF_NAME: branch } = process.env;
+          const runnerLabel = 'macos-26';
+          const lanes = branch === 'build/private-peer-integration'
+            ? ['core', 'sessions', 'peer'] : ['core', 'sessions'];
+          const requiredSteps = ['Install candidate workspaces',
+            'Tested tree equals pull request head', 'Test candidate security boundaries'];
+          const git = args => execFileSync('git', args, { encoding: 'utf8', timeout: 60000 }).trim();
+          const api = (...args) => JSON.parse(execFileSync('gh',
+            ['api', '--method', 'GET', '--paginate', '--slurp', ...args],
+            { encoding: 'utf8', timeout: 30000 }));
+          function find() {
+            const tree = git(['rev-parse', 'HEAD^{tree}']);
+            // A merge keeps the pull request head as a parent. A fast-forward
+            // makes it the candidate itself. Either way the code must be identical.
+            const commits = git(['rev-list', '--parents', '-n', '1', 'HEAD']).split(' ')
+              .filter(commit => git(['rev-parse', `${commit}^{tree}`]) === tree);
+            for (const sha of commits) {
+              const runs = api(`repos/${repo}/actions/workflows/security.yml/runs`,
+                '-f', 'event=pull_request', '-f', `head_sha=${sha}`).flatMap(page => page.workflow_runs);
+              for (const run of runs) {
+                if (!Number.isSafeInteger(run.id) || run.id <= 0 ||
+                    !Number.isSafeInteger(run.run_attempt) || run.run_attempt <= 0 ||
+                    run.path !== '.github/workflows/security.yml' || run.event !== 'pull_request' ||
+                    run.head_sha !== sha ||
+                    String(run.head_repository?.id) !== repositoryId ||
+                    String(run.repository?.id) !== repositoryId ||
+                    run.status !== 'completed' || run.conclusion !== 'success') continue;
+                const jobs = api(`repos/${repo}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`)
+                  .flatMap(page => page.jobs);
+                const laneJobs = jobs.filter(job => job.name.startsWith('Security lane'));
+                const passed = lane => laneJobs.some(job => job.name === `Security lane (${lane})` &&
+                  job.run_attempt === run.run_attempt && job.head_sha === sha && job.conclusion === 'success' &&
+                  job.labels.length === 1 && job.labels[0] === runnerLabel &&
+                  requiredSteps.every(step => job.steps.some(
+                    result => result.name === step && result.conclusion === 'success')));
+                // Exactly this channel's lanes: a pull request into the other
+                // channel's branch runs a different set and is refused.
+                if (laneJobs.length === lanes.length && lanes.every(passed)) return { run, sha, tree };
+              }
+            }
+            return null;
+          }
+          let found = null;
+          try { found = find(); } catch (error) {
+            console.log(`Could not look up an earlier result: ${error.message}`);
+          }
+          if (found) {
+            console.log(`Pull request run ${found.run.id}, attempt ${found.run.run_attempt}, passed every lane on ${found.sha}, tree ${found.tree}`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `accepted=true\nrun=${found.run.id}\n`);
+          } else {
+            console.log('No pull request result for identical code; preparation runs the tests itself.');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'accepted=false\n');
+          }
+          NODE
+      - name: Reuse pull request test result
+        if: inputs.operation == 'prepare' && steps.reuse.outputs.accepted == 'true'
+        env:
+          REUSED_RUN: ${{ steps.reuse.outputs.run }}
+        run: echo "Candidate tests passed on identical code in pull request run $REUSED_RUN."
       - name: Build candidate for fresh advisory regressions
-        if: inputs.operation == 'publish'
         run: |
           set -euo pipefail
           for workspace in plc pds appview mcp; do
@@ -205,6 +218,15 @@ jobs:
           done
           npm --prefix appview run build
           npm --prefix mcp run build
+      - name: Validate candidate and run gates
+        if: inputs.operation == 'prepare' && steps.reuse.outputs.accepted != 'true'
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" = refs/heads/build/private-peer-integration ]; then
+            bin/candidate-suite.sh core sessions peer
+          else
+            bin/candidate-suite.sh core sessions
+          fi
       - name: Verify and report release dispositions
         id: dispositions
         env:

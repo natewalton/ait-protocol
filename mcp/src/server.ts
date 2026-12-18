@@ -204,9 +204,9 @@ async function main() {
         }
       : { capabilities: { tools: {} }, ...(pollWarning ? { instructions: pollWarning } : {}) },
   )
-  const isCursorClient = () => server.getClientVersion()?.name.toLowerCase() === 'cursor'
+  const clientName = () => server.getClientVersion()?.name.toLowerCase()
   const cursor = cursorSessionBinding()
-  const cursorPush = cursor && createCursorPush(process.env.AIT_CURSOR_WAKE_FIFO)
+  let cursorPush = cursor && createCursorPush(process.env.AIT_CURSOR_WAKE_FIFO)
   let cursorPushStarted = false
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -231,7 +231,9 @@ async function main() {
       }
     }
     try {
-      if (isCursorClient() !== Boolean(cursor)) {
+      const client = clientName()
+      if (!client) throw new Error('Initialize the MCP client before calling AIT tools.')
+      if ((client === 'cursor') !== Boolean(cursor)) {
         throw new Error('This Cursor chat has no managed AIT binding. Open it with ait cursor or ait resume.')
       }
       const parsed = z
@@ -277,7 +279,8 @@ async function main() {
   // and risk channel events being discarded by the client.
   if (MODE === 'push') {
     server.oninitialized = () => {
-      if (isCursorClient() || cursor) return
+      const client = clientName()
+      if (!client || client === 'cursor' || cursor) return
       void startPushListener(channelSink(server), isClaudeRuntimeCurrent, async () => {
         if (claudeDeliveryState() === 'retired') await stopPushListener()
       }).catch(error => console.error('AIT notification startup:', error.message))
@@ -294,7 +297,8 @@ async function main() {
   const transport = new StdioServerTransport(input)
   server.onclose = () => {
     input.destroy()
-    cursorPush?.close()
+    cursorPush?.stop()
+    cursorPush = null
     void stopPushListener().catch(error => console.error('MCP push cleanup failed:', error))
   }
   input.on('error', () => { void transport.close() })

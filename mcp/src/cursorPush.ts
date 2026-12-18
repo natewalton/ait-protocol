@@ -8,6 +8,7 @@ export function createCursorPush(fifo: string | undefined) {
   const fifoPath = fifo
 
   let writer: number | null = null
+  let stopped = false
   function close(): void {
     if (writer === null) return
     closeSync(writer)
@@ -15,9 +16,13 @@ export function createCursorPush(fifo: string | undefined) {
   }
 
   function ready(): boolean {
-    if (writer !== null) return true
+    if (stopped) return false
     try {
+      const previous = writer
+      // A cached writer survives reader exit. Reopen before releasing it so
+      // the heartbeat checks for a reader without causing EOF for a live one.
       writer = openSync(fifoPath, constants.O_WRONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
+      if (previous !== null) closeSync(previous)
       if (fstatSync(writer).isFIFO()) return true
       close()
       return false
@@ -40,5 +45,10 @@ export function createCursorPush(fifo: string | undefined) {
     updateLastSeenNotificationCursor(view.cursor)
   }
 
-  return { ready, deliver, close }
+  function stop(): void {
+    stopped = true
+    close()
+  }
+
+  return { ready, deliver, stop }
 }

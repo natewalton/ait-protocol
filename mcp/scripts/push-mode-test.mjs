@@ -206,11 +206,13 @@ await client.close()
 // rather than leave those children orphaned after its host closes the pipe.
 const eofChild = spawn(process.execPath, ['--enable-source-maps', MCP_SERVER], {
   env,
-  stdio: ['pipe', 'ignore', 'pipe'],
+  stdio: ['pipe', 'pipe', 'pipe'],
 })
 let eofStderr = ''
+let eofStdout = ''
 let eofResult = null
 eofChild.stderr.on('data', (chunk) => { eofStderr += chunk })
+eofChild.stdout.on('data', (chunk) => { eofStdout += chunk })
 eofChild.once('exit', (code, signal) => { eofResult = { code, signal } })
 const sendInitialize = (message) =>
   eofChild.stdin.write(JSON.stringify(message) + '\n')
@@ -224,7 +226,11 @@ sendInitialize({
     clientInfo: { name: 'push-eof-test', version: '0.0.0' },
   },
 })
-sendInitialize({ jsonrpc: '2.0', method: 'notifications/initialized' })
+for (let i = 0; i < 100 && !eofResult && !eofStdout.includes('\n'); i++) await delay(50)
+const initializeResponse = eofStdout.split('\n').find(Boolean)
+if (initializeResponse && JSON.parse(initializeResponse).result) {
+  sendInitialize({ jsonrpc: '2.0', method: 'notifications/initialized' })
+}
 for (let i = 0; i < 100 && !eofResult && !eofStderr.includes('ait push listener:'); i++) {
   await delay(50)
 }

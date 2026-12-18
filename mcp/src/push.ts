@@ -152,7 +152,7 @@ export async function tryRegister(
   timeoutMs = REGISTER_TIMEOUT_MS,
 ): Promise<void> {
   const cursor = cursorSessionBinding() !== null
-  const stillEligible = () => listenerUrl !== null && canRegister() && (cursor ? listenerCanRegister() : isClaudeRuntimeCurrent())
+  const stillEligible = () => listenerUrl !== null && (cursor ? listenerCanRegister() : canRegister() && isClaudeRuntimeCurrent())
   try {
     if (!listenerUrl || !getIdentity()) return
     if (!cursor && !claimClaudeDelivery(getNotificationRegistrationCheckpoint())) return

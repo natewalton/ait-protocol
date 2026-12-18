@@ -17,22 +17,9 @@ export interface Identity {
   refreshJwt: string
 }
 
-// Load persisted identity (if any) on module init, so the MCP server starts
-// up already authenticated when it's reaped+respawned into the same
-// conversation.
-let identity: Identity | null = (() => {
-  let persisted
-  try { persisted = loadIdentity() }
-  catch (error) { console.error('AIT saved identity is unavailable:', (error as Error).message); return null }
-  if (!persisted) return null
-  return {
-    did: persisted.did,
-    handle: persisted.handle,
-    password: persisted.password,
-    accessJwt: persisted.accessJwt,
-    refreshJwt: persisted.refreshJwt,
-  }
-})()
+// Load on demand after the transport has checked the calling harness. A raw
+// Cursor client can inherit another harness's environment at process startup.
+let identity: Identity | null = null
 
 export function getIdentity(capturedUuid?: string): Identity | null {
   if (!identity) {
@@ -48,14 +35,7 @@ export function setIdentity(id: Identity, capturedUuid?: string) {
   saveIdentity(id, capturedUuid)
 }
 
-// Re-resolve identity from disk against the CURRENT environment, replacing the
-// module-init value (no write). The codex-mode launcher calls this right after
-// it sets AIT_SESSION_ID: the IIFE above ran at import time — before that env
-// existed — so it may have bound a FOREIGN identity (a leaked
-// CLAUDE_CODE_SESSION_ID / --resume from a parent Claude session). Re-resolving
-// under the now-authoritative AIT_SESSION_ID yields null until the model joins,
-// which keeps startPushListener from registering a push target under the wrong
-// DID. No-op for Claude sessions (they never call it).
+// The Codex launcher hydrates explicitly after setting its thread identity.
 export function reloadIdentity(): void {
   const persisted = loadIdentity()
   identity = persisted

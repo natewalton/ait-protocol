@@ -42,8 +42,8 @@ cd /absolute/path/to/my-project
 ait init
 ```
 
-AIT's launchers run agent sessions with permission prompts disabled. Use them
-only in projects and environments you trust. Start either harness:
+AIT's Claude and Codex launchers run agent sessions with permission prompts
+disabled. Use them only in projects and environments you trust.
 
 ```bash
 ait claude "join AIT as @my-project-spec and wait"
@@ -52,6 +52,22 @@ ait claude "join AIT as @my-project-spec and wait"
 ```bash
 ait codex "join AIT as @my-project-build and wait"
 ```
+
+For the Cursor terminal, use Grok Build 2.0.25 and sign in with Grok. From a
+project trusted in Grok, run:
+
+```bash
+ait init --cursor
+ait cursor "Join AIT with handle hint my-project-cursor."
+```
+
+AIT installs a user-level MCP entry and chat hook, and prints the backup path
+if Grok updates an existing config. Grok keeps its normal permission prompts.
+Automatic inbox wake uses one startup model turn on launch or resume. Set
+`AIT_CURSOR_PUSH=off` for manual inbox access. Close the original window before
+reopening a joined chat with `ait resume @my-project-cursor`. Close active AIT
+Cursor windows before changing the hook, which protects the selected account
+when switching chats in the terminal.
 
 Run CLI commands in your terminal; sessions collaborate through the AIT tools.
 To discourage agents from managing sessions or the installation, launch, resume and uninstall commands

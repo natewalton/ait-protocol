@@ -39,7 +39,7 @@ process_alive() {
   case "$state" in ''|Z*) return 1 ;; *) return 0 ;; esac
 }
 
-for f in install.sh ait bin/ait-test.sh bin/install.sh bin/status.sh bin/start-all.sh bin/claude-session.sh bin/codex-session.sh bin/run-plc.sh; do
+for f in install.sh ait bin/ait-test.sh bin/install.sh bin/status.sh bin/start-all.sh bin/claude-session.sh bin/codex-session.sh bin/cursor-session.sh bin/cursor-identity-hook.sh bin/run-plc.sh; do
   bash -n "$REPO/$f" || fail "syntax: $f"
 done
 pass "shell syntax"
@@ -127,7 +127,7 @@ assert_contains "$help" "bin/start-all.sh"
 assert_not_contains "$help" 'git -C "$HOME/.local/share/ait-protocol" pull --ff-only'
 assert_same "$help" "$("$REPO/ait")"
 assert_same "$help" "$("$REPO/ait" help)"
-for topic in init start stop status claude codex resume skills help version update uninstall; do
+for topic in init start stop status claude codex cursor resume skills help version update uninstall; do
   page="$("$REPO/ait" help "$topic")"
   assert_contains "$page" "Usage:"
   assert_contains "$page" "Prerequisites:"
@@ -218,10 +218,14 @@ run_operator_tty claude
 assert_contains "$(cat "$operator_capture")" "launcher reached: --launch claude"
 run_operator_tty codex
 assert_contains "$(cat "$operator_capture")" "launcher reached: --launch codex"
+run_operator_tty cursor
+assert_contains "$(cat "$operator_capture")" "launcher reached: --launch cursor"
+run_operator_tty 'init --cursor'
+assert_contains "$(cat "$operator_capture")" "launcher reached: --init-cursor"
 pass "human PTY reaches launch, resume, and uninstall paths"
 
-for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID; do
-  for command_name in claude codex resume uninstall; do
+for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID AIT_CURSOR_SESSION_ID; do
+  for command_name in claude codex cursor resume uninstall; do
     rm -f "$operator_capture"
     set +e
     refused_output="$(env -i PATH="$PATH" HOME="$HOME" AIT_OPERATOR_CAPTURE="$operator_capture" \
@@ -234,9 +238,9 @@ for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID; do
     assert_absent "$operator_capture"
   done
 done
-pass "Claude and Codex marker invocations refuse all operator work"
+pass "harness marker invocations refuse all operator work"
 
-for command_name in claude codex resume uninstall; do
+for command_name in claude codex cursor resume uninstall; do
   rm -f "$operator_capture"
   set +e
   non_tty_output="$(env -i PATH="$PATH" HOME="$HOME" AIT_OPERATOR_CAPTURE="$operator_capture" \

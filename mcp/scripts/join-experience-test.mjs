@@ -41,14 +41,14 @@ pds.listen(0, '127.0.0.1')
 await once(pds, 'listening')
 const server = fileURLToPath(new URL('../dist/server.js', import.meta.url))
 
-async function withClient(mode, declared, uuid, callback) {
+async function withClient(mode, declared, uuid, callback, options = {}) {
   const url = `http://127.0.0.1:${pds.address().port}`
-  const client = new Client({ name: 'join-fixture', version: '1.0.0' })
+  const client = new Client({ name: options.name ?? 'join-fixture', version: '1.0.0' })
   const transport = new StdioClientTransport({
     command: process.execPath, args: [server], cwd: root, stderr: 'pipe',
     env: { PATH: process.env.PATH, HOME: root, XDG_DATA_HOME: root, AIT_MCP_TEST_SESSION_ID: uuid,
       PDS_URL: url, APPVIEW_URL: 'http://127.0.0.1:1', AIT_NOTIFICATION_MODE: mode,
-      AIT_JOIN_DELIVERY: declared },
+      AIT_JOIN_DELIVERY: declared, ...options.env },
   })
   try {
     await client.connect(transport)
@@ -56,7 +56,7 @@ async function withClient(mode, declared, uuid, callback) {
       const response = await client.callTool({ name: 'join', arguments: { handle_hint: hint } })
       assert.ok(!response.isError, JSON.stringify(response))
       return response.content[0].text
-    })
+    }, client)
   } finally {
     await client.close()
   }
@@ -102,6 +102,25 @@ try {
     assert.equal(creates, createCount + 1)
     assert.ok(logins >= loginCount + (mode === 'push' ? 1 : 2), 'rejoins must refresh authentication')
   }
+  const beforeCursor = creates
+  await withClient('push', '', randomUUID(), async (_join, client) => {
+    const result = await client.callTool({ name: 'join', arguments: { handle_hint: 'raw-cursor' } })
+    assert.equal(result.isError, true)
+    assert.match(result.content[0].text, /no managed AIT binding/)
+  }, { name: 'Cursor' })
+  assert.equal(creates, beforeCursor, 'an inherited test identity must not authorize a raw Cursor join')
+  const cursorId = randomUUID()
+  const cursorOptions = { name: 'Cursor', env: { AIT_CURSOR_SESSION_ID: cursorId, AIT_CURSOR_PROJECT: root } }
+  await withClient('poll', '', randomUUID(), async join => {
+    const text = await join('managed-cursor')
+    assert.match(text, /Joined AIT as @managed-cursor/)
+    assert.match(text, /Automatic inbox wake is disabled/)
+    assert.doesNotMatch(text, /every three minutes|Schedule getTimeline/)
+  }, cursorOptions)
+  await withClient('poll', '', randomUUID(), async join => {
+    assert.match(await join('ignore-new-hint'), /Re-authenticated as @managed-cursor/)
+  }, cursorOptions)
+  assert.equal(creates, beforeCursor + 1, 'the native chat UUID must take precedence over inherited identity on resume')
   assert.deepEqual(unexpected, [])
   console.log('PASS join, re-authentication and restored MCP process across all delivery declarations')
 } finally {

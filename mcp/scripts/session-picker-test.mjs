@@ -22,6 +22,7 @@ const codexId = '22222222-2222-4222-8222-222222222222'
 const claudeHandle = 'claude-session.test'
 const machineKey = 'iq3l5t4vuaat4l2zbzjrkoryccobcfi4s5pujtcmtsqen6vf6jea'
 const codexHandle = `codex-session.${machineKey}.aitproto.com`
+const cursorHandle = 'cursor-session.test'
 const fakeSecret = 'THIS MUST NEVER BE PRINTED'
 
 const mkdir = (directory) => fs.mkdirSync(directory, { recursive: true })
@@ -34,12 +35,13 @@ const identityPath = (id) => path.join(
   'ait-mcp',
   `identity-${createHash('sha256').update(id).digest('hex').slice(0, 16)}.json`,
 )
-const writeIdentity = (id, handle) => write(identityPath(id), JSON.stringify({
+const writeIdentity = (id, handle, cursorResume) => write(identityPath(id), JSON.stringify({
   did: 'did:plc:fixture',
   handle,
   ciphertext: fakeSecret,
   nonce: 'nonce',
   tag: 'tag',
+  cursorResume,
 }))
 const writeExecutable = (name) => {
   const file = path.join(bin, name)
@@ -91,7 +93,7 @@ server.listen(0, '127.0.0.1', () => {
 `)
 const appviewServer = spawn(
   process.execPath,
-  [appviewServerFile, liveFile, retiredFile, concurrencyFile, presenceStall, claudeHandle, codexHandle],
+  [appviewServerFile, liveFile, retiredFile, concurrencyFile, presenceStall, claudeHandle, codexHandle, cursorHandle],
   { stdio: ['ignore', 'pipe', 'inherit'] },
 )
 const appviewPort = await new Promise((resolve, reject) => {
@@ -792,6 +794,35 @@ assert.ifError(result.error)
 assert.doesNotMatch(result.stdout + result.stderr, /PUBLIC /)
 assert.equal(fs.readFileSync(writerLock, 'utf8'), '')
 console.log('public ait resume owner handoff dispatches once; cancellation never dispatches')
+
+// The native client owns chat attachment. A callback still marked live should
+// not interrupt exact resume of a chat whose window has already closed.
+const cursorId = '99999999-9999-4999-8999-999999999999'
+const cursorProject = path.join(root, 'Cursor project')
+mkdir(cursorProject)
+writeExecutable('grok')
+writeIdentity(cursorId, cursorHandle, { identifier: cursorId, project: cursorProject })
+write(liveFile, JSON.stringify([cursorHandle]))
+result = run('@cursor-session')
+assertSelection(result, 'cursor', cursorProject, cursorId)
+assert.doesNotMatch(result.stderr, /Resume it anyway/)
+result = run('Cursor project', '1\n')
+assertSelection(result, 'cursor', cursorProject, cursorId)
+assert.match(result.stderr, /@cursor-session\s+cursor\s+.*Cursor project/)
+
+result = spawnSync('/usr/bin/expect', [loadedPty], {
+  env: { ...env, AIT_PTY_EXECUTABLE: path.join(publicRoot, 'ait'), AIT_PTY_HANDLE: '@cursor-session' },
+  cwd: root, encoding: 'utf8', timeout: 15000,
+})
+assert.ifError(result.error)
+assert.equal(result.status, 0, result.stdout + result.stderr)
+assert.ok(result.stdout.includes(`PUBLIC ${cursorProject} cursor ${cursorId}`), result.stdout)
+assert.doesNotMatch(result.stdout, /Resume it anyway/)
+fs.rmdirSync(cursorProject)
+result = run(cursorHandle)
+assert.equal(result.status, 1)
+assert.match(result.stderr, /no resumable AIT session matched/)
+console.log('public ait resume passes the original Cursor project and exact native chat ID')
 
 appviewServer.kill()
 await new Promise((resolve) => appviewServer.once('close', resolve))

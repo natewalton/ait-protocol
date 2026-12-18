@@ -11,7 +11,7 @@ import { SERVER_OVERLOADED, type ThreadReadResponse } from './codex/appServerTyp
 import { sharedAppServerSocketPath } from './codex/paths.js'
 import { probeCodexWriters, type CodexWriterOwner } from './codex/writerOwnership.js'
 import { readThreadSessionId } from './codex/threadMap.js'
-import { canonicalUuid, readPublicIdentity, STORAGE_DIR } from './storage.js'
+import { canonicalUuid, listCursorResumeReferences, readPublicIdentity, STORAGE_DIR } from './storage.js'
 import { displayHandle } from './handles.js'
 
 // A Codex thread id is a filename component, read back verbatim from
@@ -22,7 +22,7 @@ const THREAD_ID_SHAPE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const APPVIEW_URL = process.env.APPVIEW_URL ?? 'http://localhost:2585'
 
-export type Harness = 'claude' | 'codex'
+export type Harness = 'claude' | 'codex' | 'cursor'
 
 export interface ResumableSession {
   // null: a Claude conversation that exists on disk but has never joined AIT.
@@ -68,7 +68,7 @@ async function searchActors(handle: string, retiredOnly = false, signal?: AbortS
   return body.actors ?? []
 }
 
-function commandInstalled(name: Harness): boolean {
+function commandInstalled(name: string): boolean {
   for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!directory) continue
     try {
@@ -309,12 +309,20 @@ export async function discoverSessions(signal?: AbortSignal): Promise<SessionDis
     )
     if (actor?.live) liveHandles.add(handle)
   }
-  const sorted = sessions.sort(
+  // A push registration can outlast the terminal. Grok checks exact chat
+  // ownership when it opens, so Cursor does not use AppView presence here.
+  const cursor: ResumableSession[] = commandInstalled('grok')
+    ? listCursorResumeReferences()
+      .filter(session => existingDirectory(session.project))
+      .map(session => ({ ...session, harness: 'cursor' }))
+    : []
+  const sorted = [...sessions, ...cursor].sort(
     (a, b) => b.modifiedAt - a.modifiedAt || (a.handle ?? '').localeCompare(b.handle ?? ''),
   )
   const isLive = (session: ResumableSession): boolean =>
     session.codexAttached === true ||
-    (session.codexWriter === undefined && session.handle !== null && liveHandles.has(session.handle.toLocaleLowerCase()))
+    (session.harness !== 'cursor' && session.codexWriter === undefined &&
+      session.handle !== null && liveHandles.has(session.handle.toLocaleLowerCase()))
   return { offline: sorted.filter(session => !isLive(session)), live: sorted.filter(isLive) }
 }
 

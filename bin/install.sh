@@ -18,7 +18,8 @@ usage() {
   cat <<'EOF'
 Usage:
   bin/install.sh --init [path]   Enable or verify AIT in a project.
-  bin/install.sh --launch claude|codex [args...]
+  bin/install.sh --init-cursor   Enable AIT in Grok Build for this user.
+  bin/install.sh --launch claude|codex|cursor [args...]
   bin/install.sh --drop-database Remove AIT's local plc_directory database.
 EOF
 }
@@ -824,6 +825,9 @@ launch_harness() {
     codex)
       command -v codex >/dev/null 2>&1 || { echo "error: Codex is not installed; remedy: curl -fsSL https://chatgpt.com/codex/install.sh | sh" >&2; return 1; }
       ;;
+    cursor)
+      command -v grok >/dev/null 2>&1 || { echo "error: Grok Build is not installed" >&2; return 1; }
+      ;;
     *) echo "error: unknown harness: $kind" >&2; return 2 ;;
   esac
   "$REPO/bin/status.sh" --check-core >/dev/null 2>&1 || { echo "error: AIT core is not healthy; run: ait start" >&2; return 1; }
@@ -843,6 +847,11 @@ case "${1:-}" in
     [ "$#" -le 2 ] || { usage >&2; exit 2; }
     project="$(resolve_project "${2:-}")" || exit 1
     init_project "$project"
+    ;;
+  --init-cursor)
+    [ "$#" -eq 1 ] || { usage >&2; exit 2; }
+    [ -f "$REPO/mcp/dist/server.js" ] || { echo "error: built MCP missing; run the AIT installer" >&2; exit 1; }
+    exec "$REPO/bin/cursor-session.sh" --configure
     ;;
   --launch)
     [ "$#" -ge 2 ] || { usage >&2; exit 2; }

@@ -46,6 +46,7 @@ lane_core() {
 lane_sessions() {
   node appview/scripts/startup-readiness-test.mjs
   node mcp/scripts/push-mode-test.mjs
+  node mcp/scripts/cursor-push-test.mjs
   node mcp/scripts/join-experience-test.mjs
   node mcp/scripts/handles-test.mjs
   node mcp/scripts/claude-background-test.mjs

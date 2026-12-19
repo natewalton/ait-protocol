@@ -13,6 +13,8 @@ RUNTIME_TMP="${TMPDIR:-/tmp}"
 PUBLIC_INSTALL='/bin/bash -c "$(curl -fsSL https://github.com/natewalton/ait-protocol/releases/latest/download/install.sh)"'
 CLI_LINK="$(brew --prefix 2>/dev/null || true)/bin/ait"
 SPARE_PIDS=''
+PEER_TEST_OPTION=''
+VERIFIED_PEER_HEAD=''
 # shellcheck source=bin/lib-mcp-holders.sh
 . "$REPO/bin/lib-mcp-holders.sh"
 
@@ -27,6 +29,36 @@ find_owned_cli() {
   [ "$(readlink "$CLI_LINK")" = "$REPO/ait" ]
 }
 
+check_peer_checkout() {
+  local head="$1" status
+  [ "$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)" = "$REPO" ] &&
+    [ "$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" = "$head" ] ||
+    fail 'peer test checkout identity changed or is unavailable'
+  status="$(git -C "$REPO" status --porcelain --untracked-files=normal)" || fail 'could not read peer test checkout status'
+  [ -z "$status" ] || fail 'peer test checkout has local changes; preserve them before uninstalling'
+}
+
+verify_peer_test_release() {
+  local version="$1" head="$2" tag
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-peer\.[1-9][0-9]*$ ]] ||
+    fail '--remove-peer-test requires a peer prerelease checkout'
+  check_peer_checkout "$head"
+  tag="v$version"
+  curl -q -fsS --max-time 15 "https://api.github.com/repos/natewalton/ait-protocol/releases/tags/$tag" |
+    node -e '
+      const [tag, commit] = process.argv.slice(1);
+      const release = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      if (release.tag_name !== tag || release.target_commitish !== commit ||
+          release.draft !== false || release.prerelease !== true || release.immutable !== true) process.exit(1);
+    ' "$tag" "$head" || fail "could not verify this checkout against the immutable peer release $tag"
+  curl -q -fsS --max-time 15 "https://api.github.com/repos/natewalton/ait-protocol/commits/refs%2Ftags%2F$tag" |
+    node -e '
+      const commit = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      if (commit.sha !== process.argv[1]) process.exit(1);
+    ' "$head" || fail "published peer tag $tag could not be verified at the installed commit"
+  VERIFIED_PEER_HEAD="$head"
+}
+
 preflight() {
   local head origin release_commit rows sessions version lock_pid=""
   case "$REPO" in ""|/|"$HOME") fail "refusing unsafe managed checkout path: $REPO" ;; esac
@@ -38,9 +70,12 @@ preflight() {
     fail "checkout origin is not installer-owned: ${origin:-missing}"
   version="$(tr -d '[:space:]' < "$REPO/VERSION" 2>/dev/null || true)"
   head="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || true)"
-  release_commit="$(git -C "$REPO" rev-parse "refs/ait-release/v$version^{commit}" 2>/dev/null || true)"
-  [ -n "$version" ] && [ -n "$head" ] && [ "$release_commit" = "$head" ] ||
-    fail "development or package-managed checkouts are not removed by ait uninstall"
+  [ -n "$version" ] && [[ "$head" =~ ^[0-9a-f]{40}$ ]] || fail 'cannot read the installed release identity'
+  if [ -z "$PEER_TEST_OPTION" ]; then
+    release_commit="$(git -C "$REPO" rev-parse "refs/ait-release/v$version^{commit}" 2>/dev/null || true)"
+    [ "$release_commit" = "$head" ] ||
+      fail "development or package-managed checkouts are not removed by ait uninstall"
+  fi
   find_owned_cli || fail "installer-owned AIT CLI link was not found"
   for required in bin/uninstall-services.sh bin/stop-all.sh bin/install-skill.sh; do
     [ -x "$REPO/$required" ] || fail "required cleanup script is missing: $REPO/$required"
@@ -55,6 +90,11 @@ preflight() {
   sessions="$(mcp_session_pids "$rows")"
   [ -z "$sessions" ] || fail "active AIT harness session process(es):$sessions; exit them and retry"
   SPARE_PIDS="$(mcp_spare_pids "$rows")"
+  if [ -n "$VERIFIED_PEER_HEAD" ]; then
+    check_peer_checkout "$VERIFIED_PEER_HEAD"
+  elif [ -n "$PEER_TEST_OPTION" ]; then
+    verify_peer_test_release "$version" "$head"
+  fi
 }
 
 confirm() {
@@ -106,7 +146,7 @@ step() {
     echo "error: uninstall failed while $label" >&2
     remaining
     if [ -L "$CLI_LINK" ]; then
-      echo "  recovery: ait uninstall" >&2
+      echo "  recovery: ait uninstall${PEER_TEST_OPTION:+ $PEER_TEST_OPTION}" >&2
     else
       echo "  recovery: $PUBLIC_INSTALL" >&2
     fi
@@ -123,13 +163,25 @@ remove_runtime_files() {
   done
 }
 
+drop_installation_database() (
+  if [ -n "$PEER_TEST_OPTION" ]; then
+    # The test guide installs its own local database. Use the local default
+    # socket even if this Terminal is configured to use another server.
+    unset PGHOST PGHOSTADDR PGPORT PGSERVICE PGSERVICEFILE
+  fi
+  "$REPO/bin/install.sh" --drop-database
+)
+
 uninstall() {
   preflight
   confirm || return 0
+  if [ -n "$PEER_TEST_OPTION" ]; then
+    preflight
+  fi
 
   step "removing AIT launchd agents" "$REPO/bin/uninstall-services.sh"
   step "stopping AIT processes" "$REPO/bin/stop-all.sh"
-  step "deleting the PostgreSQL database plc_directory" "$REPO/bin/install.sh" --drop-database
+  step "deleting the PostgreSQL database plc_directory" drop_installation_database
   step "removing owned skill links" "$REPO/bin/install-skill.sh" --remove
   step "removing the AIT CLI link" rm "$CLI_LINK"
   step "removing AIT MCP identities" rm -rf "$DATA_ROOT/ait-mcp"
@@ -152,5 +204,13 @@ uninstall() {
     echo "  Run: kill $SPARE_PIDS"
   fi
 }
+
+if [ "$#" -ne 0 ]; then
+  if [ "$#" -ne 1 ] || [ "$1" != "--remove-peer-test" ]; then
+    echo 'Usage: ait uninstall [--remove-peer-test]' >&2
+    exit 2
+  fi
+  PEER_TEST_OPTION="$1"
+fi
 
 uninstall

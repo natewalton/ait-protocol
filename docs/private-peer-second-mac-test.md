@@ -382,3 +382,16 @@ A failed install is not permission to delete databases, environment files or
 peer state. Keep the checkout and ask the coordinator. For a clean pause, exit
 test harness sessions and run `ait stop` on the intended Mac. PostgreSQL remains
 a separate Homebrew service and may be used by other software.
+
+## Move to a stable release with a clean installation
+
+On a disposable test Mac with a peer release that lists `--remove-peer-test`
+in `ait help uninstall`, exit all AIT sessions. In Terminal, run:
+
+```zsh
+ait uninstall --remove-peer-test
+```
+
+Type `uninstall AIT` when asked. The command verifies the published peer
+release, then removes the local AIT database, identities and links. Once it
+reports success, use the stable installer command it prints.

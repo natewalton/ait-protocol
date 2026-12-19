@@ -52,9 +52,22 @@ EOF
 cat > "$PG_PREFIX/bin/dropdb" <<'EOF'
 #!/bin/bash
 [ "$*" = "--if-exists plc_directory" ] || exit 2
+[ -z "${PGHOST:-}${PGHOSTADDR:-}${PGPORT:-}${PGSERVICE:-}${PGSERVICEFILE:-}" ] || exit 2
 rm -f "$AIT_TEST_DB"
 EOF
 chmod +x "$SHIMS/launchctl" "$SHIMS/brew" "$SHIMS/ps" "$SHIMS/rm" "$PG_PREFIX/bin/dropdb"
+cat > "$SHIMS/curl" <<'EOF'
+#!/bin/bash
+case "$*" in
+  "-q -fsS --max-time 15 https://api.github.com/repos/natewalton/ait-protocol/releases/tags/$AIT_TEST_PEER_TAG")
+    cat "$AIT_TEST_PEER_JSON" ;;
+  "-q -fsS --max-time 15 https://api.github.com/repos/natewalton/ait-protocol/commits/refs%2Ftags%2F$AIT_TEST_PEER_TAG")
+    printf '{"sha":"%s"}\n' "$AIT_TEST_PEER_COMMIT" ;;
+  *) exit 2 ;;
+esac
+EOF
+chmod +x "$SHIMS/curl"
+ln -s "$(command -v node)" "$SHIMS/node"
 TEST_PATH="$SHIMS:/usr/bin:/bin:/usr/sbin:/sbin"
 
 make_fixture() {
@@ -115,8 +128,62 @@ run_uninstall() {
   set -e
 }
 
+make_peer_test_fixture() {
+  make_fixture "$1"
+  FX_TAG="v$(tr -d '[:space:]' < "$FX_REPO/VERSION")"
+  FX_JSON="$FX_HOME/peer-release.json"
+  git -C "$FX_REPO" update-ref -d "refs/ait-release/$FX_TAG"
+  git -C "$FX_REPO" add -- ait VERSION bin/install.sh bin/uninstall.sh bin/lib-mcp-holders.sh bin/stop-all.sh
+  git -C "$FX_REPO" -c user.name='Fixture' -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m 'Fixture peer prerelease'
+  FX_HEAD="$(git -C "$FX_REPO" rev-parse HEAD)"
+  printf '{"tag_name":"%s","target_commitish":"%s","draft":false,"prerelease":true,"immutable":true}\n' \
+    "$FX_TAG" "$FX_HEAD" > "$FX_JSON"
+}
+
+run_peer_cli() {
+  local input="$1" when="${2:-}"
+  set +e
+  OUTPUT="$(env -i PATH="$TEST_PATH" HOME="$FX_HOME" TMPDIR="$FX_RUNTIME" \
+    XDG_DATA_HOME="$FX_DATA" XDG_STATE_HOME="$FX_STATE" AIT_LOG_DIR="$FX_LOGS" \
+    AIT_TEST_DB="$FX_DB" AIT_TEST_PG_PREFIX="$PG_PREFIX" AIT_TEST_BREW_PREFIX="$FX_HOME/homebrew" \
+    AIT_TEST_PEER_TAG="$FX_TAG" AIT_TEST_PEER_JSON="$FX_JSON" AIT_TEST_CLI="$FX_CLI" \
+    AIT_TEST_PEER_COMMIT="${FX_REMOTE_HEAD:-$FX_HEAD}" \
+    PGHOST=elsewhere.invalid PGHOSTADDR=192.0.2.1 PGPORT=6543 PGSERVICE=other PGSERVICEFILE=/missing \
+    AIT_TEST_PEER_README="$FX_REPO/README.md" AIT_TEST_CONFIRM="$input" AIT_TEST_CHANGE_AT_PROMPT="$when" \
+    /usr/bin/expect -c '
+      set timeout 10
+      spawn -noecho $env(AIT_TEST_CLI) uninstall --remove-peer-test
+      expect {
+        -exact "Type exactly: uninstall AIT" {
+          switch $env(AIT_TEST_CHANGE_AT_PROMPT) {
+            dirty {
+              set file [open $env(AIT_TEST_PEER_README) a]
+              puts $file "changed while waiting for confirmation"
+              close $file
+            }
+            update {
+              set lock "$env(XDG_STATE_HOME)/ait-protocol/update.lock"
+              file mkdir $lock
+              set file [open "$lock/pid" w]
+              puts $file [pid]
+              close $file
+            }
+          }
+          send -- "$env(AIT_TEST_CONFIRM)\r"
+          exp_continue
+        }
+        timeout { exit 91 }
+        eof {}
+      }
+      exit [lindex [wait] 3]
+    ' 2>&1)"
+  STATUS=$?
+  set -e
+}
+
 help_output="$($ROOT/ait uninstall --help)"
-contains "$help_output" 'Usage: ait uninstall' "uninstall help"
+contains "$help_output" 'Usage: ait uninstall [--remove-peer-test]' "uninstall help"
 contains "$($ROOT/ait help uninstall)" 'no backup' "help topic"
 set +e
 invalid_output="$($ROOT/ait uninstall extra 2>&1)"; invalid_status=$?
@@ -182,6 +249,72 @@ run_uninstall 'uninstall AIT\n'
 contains "$OUTPUT" 'installer-owned AIT CLI link was not found' "foreign CLI"
 present "$FX_CLI" "foreign CLI"
 pass "release and CLI ownership fail closed"
+
+make_peer_test_fixture peer_success
+run_peer_cli cancel
+[ "$STATUS" -eq 0 ] || fail "peer test cancellation exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'nothing changed' "peer test cancellation"
+present "$FX_DB" "peer test cancellation"
+if git -C "$FX_REPO" show-ref --quiet --verify "refs/ait-release/$FX_TAG"; then
+  fail 'peer test cancellation registered an installer release'
+fi
+run_peer_cli 'uninstall AIT'
+[ "$STATUS" -eq 0 ] || fail "peer test uninstall exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'AIT has been uninstalled' "peer test success"
+contains "$OUTPUT" 'releases/latest/download/install.sh' "separate stable installer instructions"
+absent "$FX_REPO" "peer test cleanup only"
+absent "$FX_DB" "peer test AIT database"
+present "$FX_OTHER_DB" "peer test unrelated database"
+present "$FX_PROJECT/.mcp.json" "peer test project config"
+pass "public peer test uninstall verifies an unmarked release, confirms cleanup and prints reinstall instructions"
+
+make_peer_test_fixture peer_refusal
+trusted_json="$(cat "$FX_JSON")"
+for mismatch in commit prerelease immutable draft tag unavailable; do
+  if [ "$mismatch" = unavailable ]; then
+    /bin/rm -f "$FX_JSON"
+  else
+    node -e '
+      const [json, mismatch] = process.argv.slice(1), release = JSON.parse(json);
+      const changes = { commit: ["target_commitish", "a".repeat(40)], prerelease: ["prerelease", false],
+        immutable: ["immutable", false], draft: ["draft", true], tag: ["tag_name", "v0.0.0-peer.1"] };
+      const [field, value] = changes[mismatch];
+      release[field] = value;
+      console.log(JSON.stringify(release));
+    ' "$trusted_json" "$mismatch" > "$FX_JSON"
+  fi
+  run_peer_cli 'uninstall AIT'
+  [ "$STATUS" -eq 1 ] || fail "peer test $mismatch exited $STATUS: $OUTPUT"
+  contains "$OUTPUT" 'could not verify this checkout against the immutable peer release' "peer test $mismatch"
+  present "$FX_DB" "peer test $mismatch"
+done
+printf '%s\n' "$trusted_json" > "$FX_JSON"
+FX_REMOTE_HEAD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+run_peer_cli 'uninstall AIT'
+unset FX_REMOTE_HEAD
+[ "$STATUS" -eq 1 ] || fail "moved peer tag exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'could not be verified at the installed commit' "moved peer tag"
+present "$FX_DB" "moved peer tag"
+
+git -C "$FX_REPO" config status.showUntrackedFiles no
+printf 'local notes\n' > "$FX_REPO/untracked-test-notes"
+run_peer_cli 'uninstall AIT'
+[ "$STATUS" -eq 1 ] || fail "dirty peer test exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'checkout has local changes' "dirty peer test"
+present "$FX_DB" "dirty peer test"
+/bin/rm "$FX_REPO/untracked-test-notes"
+
+run_peer_cli 'uninstall AIT' update
+[ "$STATUS" -eq 1 ] || fail "update during prompt exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'AIT update is active' "update during prompt"
+present "$FX_DB" "update during prompt"
+/bin/rm -r "$FX_STATE/ait-protocol/update.lock"
+
+run_peer_cli 'uninstall AIT' dirty
+[ "$STATUS" -eq 1 ] || fail "changed peer checkout exited $STATUS: $OUTPUT"
+contains "$OUTPUT" 'checkout has local changes' "changed peer checkout at confirmation"
+present "$FX_DB" "changed peer checkout at confirmation"
+pass "peer test refuses unverified releases and local edits before cleanup"
 
 make_fixture session
 run_uninstall 'uninstall AIT\n' "AIT_TEST_PS_OUTPUT=123 1 node $FX_REPO/mcp/dist/server.js"

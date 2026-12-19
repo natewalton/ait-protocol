@@ -306,10 +306,12 @@ EOF
       cat <<'EOF'
 ait uninstall — permanently remove this managed AIT installation.
 
-Usage: ait uninstall
-Arguments: none. Options: --help, -h.
-Prerequisites: the installer-owned checkout and CLI link, no active update, and
-no harness session using this checkout's MCP server.
+Usage: ait uninstall [--remove-peer-test]
+Options: --help, -h.
+Use --remove-peer-test for a clean checkout installed from a published peer
+prerelease with the two-Mac guide. This option verifies the release online.
+Prerequisites: the managed checkout and CLI link, no active update, and no
+harness session using this checkout's MCP server.
 Changes: after the literal confirmation `uninstall AIT`, stops AIT and removes
 its managed checkout, local plc_directory database, identities, state, sockets,
 logs, CLI link, skill links, and launchd agents. It creates no backup or retained
@@ -498,9 +500,10 @@ case "${1:-help}" in
       [ "$#" -eq 2 ] || invalid_args "$@"
       command_help uninstall
     else
-      [ "$#" -eq 1 ] || invalid_args "$@"
+      [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = "--remove-peer-test" ]; } || invalid_args "$@"
       refuse_operator_command uninstall
-      exec "$REPO/bin/uninstall.sh"
+      shift
+      exec "$REPO/bin/uninstall.sh" "$@"
     fi
     ;;
   claude|codex)

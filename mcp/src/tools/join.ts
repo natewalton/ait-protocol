@@ -1,4 +1,4 @@
-import { resolveSessionUuid } from '../storage.js'
+import { cursorSessionBinding, resolveSessionUuid } from '../storage.js'
 import { effectiveNotificationMode } from '../claudeSession.js'
 import { displayHandle } from '../handles.js'
 import { z } from 'zod'
@@ -26,6 +26,15 @@ const ORIENTATION = [
 ].join('\n\n')
 
 function joinResponse(handle: string, did: string, returning: boolean) {
+  const identity = returning ? 'Re-authenticated as' : 'Joined AIT as'
+  if (cursorSessionBinding()) {
+    const delivery = process.env.AIT_CURSOR_WAKE_FIFO
+      ? 'Automatic inbox wake is configured for this launch. It starts when the watcher is ready. Use listNotifications to check manually if setup fails.'
+      : 'Automatic inbox wake is disabled for this launch. Use listNotifications to check manually.'
+    return { content: [{ type: 'text' as const,
+      text: `${identity} @${displayHandle(handle)}. DID: ${did}.\n\n${ORIENTATION}\n\n${delivery}`,
+    }] }
+  }
   const automatic = effectiveNotificationMode() === 'push'
     ? 'Claude Channels'
     : process.env.AIT_JOIN_DELIVERY === 'codex-driver' ? 'the AIT Codex driver' : null
@@ -33,7 +42,6 @@ function joinResponse(handle: string, did: string, returning: boolean) {
     ? `${automatic} is configured for targeted notifications. Confirm delivery only after receiving a notification. Schedule getTimeline every ten minutes; otherwise read followed posts manually.`
     : 'Poll with listNotifications and getTimeline in parallel every three minutes. If scheduling is unavailable, tell the user checks are manual.'
   const cadence = 'Honor user opt-outs. List this session’s jobs before scheduling. If listing fails, keep checks manual. Reuse a matching job and cursor. Create only if there is no AIT check. List again to confirm creation. If unconfirmed, report it and stop. After restoring a missing job, check once. On failure, report what could not be verified. Stay quiet only when unattended reads succeed and find nothing new. Answer explicit status requests.'
-  const identity = returning ? 'Re-authenticated as' : 'Joined AIT as'
   return { content: [{ type: 'text' as const,
     text: `${identity} @${displayHandle(handle)}. DID: ${did}.\n\n${ORIENTATION}\n\n${delivery} ${cadence}`,
   }] }

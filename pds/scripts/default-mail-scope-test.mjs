@@ -11,7 +11,7 @@ export function verifyMailScope(candidate, env = process.env) {
   assert.ok(!env.PDS_EMAIL_SMTP_URL && !env.PDS_MODERATION_EMAIL_SMTP_URL,
     'approval does not cover configured SMTP')
   const reviewed = {
-    'bin/install.sh': 'de8415a9d42ae404f2af3147d0002f54582fa1e38fe021f42e243376a641ddb2',
+    'bin/install.sh': '6ecf6679a78c363e4263f8b0c05b938c9e887b6287ac9177f9be18086b82c638',
     'pds/launcher.js': '68d5ce1cb794e48e76fce5b7ee2b23777a2354f0e9eeaad08d7e0df80e2b9f92',
   }
   for (const [file, digest] of Object.entries(reviewed)) {

@@ -88,6 +88,22 @@ export function canonicalUuid(raw: string | null | undefined): string | null {
   return UUID_SHAPE.test(uuid) ? uuid : null
 }
 
+interface CursorResumeReference {
+  identifier: string
+  project: string
+}
+
+function validResumeProject(project: unknown): project is string {
+  return typeof project === 'string' && path.isAbsolute(project) && !/[\t\r\n]/.test(project)
+}
+
+export function cursorSessionBinding(): CursorResumeReference | null {
+  if (process.env.AIT_NOTIFICATION_MODE === 'codex') return null
+  const identifier = canonicalUuid(process.env.AIT_CURSOR_SESSION_ID)
+  const project = process.env.AIT_CURSOR_PROJECT
+  return identifier && validResumeProject(project) ? { identifier, project } : null
+}
+
 // Four-source resolver. Each source serves a distinct host type (not
 // tier-hedging): test override for headless runners, parent argv for
 // resumed Claude conversations, env var for cold-start Claude, and
@@ -96,6 +112,8 @@ export function canonicalUuid(raw: string | null | undefined): string | null {
 // way the production sources are — an asymmetric trust gap would let a
 // malformed value silently produce a stable-but-wrong identity file.
 export function resolveSessionUuid(): string {
+  const cursor = cursorSessionBinding()
+  if (cursor) return cursor.identifier
   const rawOverride = process.env.AIT_MCP_TEST_SESSION_ID
   if (rawOverride !== undefined) {
     const override = canonicalUuid(rawOverride)
@@ -145,14 +163,12 @@ export function readPublicIdentity(
   const rawUuid = canonicalUuid(sessionUuid)
   const uuid = rawUuid ? claudeIdentityUuid(rawUuid) : null
   if (!uuid) return null
-  const p = identityPath(uuid)
-  let raw: Partial<OnDiskShape>
-  try {
-    raw = JSON.parse(fs.readFileSync(p, 'utf8')) as Partial<OnDiskShape>
-  } catch {
-    return null
-  }
+  return publicIdentity(readDiskShape(identityPath(uuid)))
+}
+
+function publicIdentity(raw: Partial<OnDiskShape> | null): { did: string; handle: string } | null {
   if (
+    !raw ||
     typeof raw.did !== 'string' ||
     raw.did.length === 0 ||
     typeof raw.handle !== 'string' ||
@@ -165,6 +181,26 @@ export function readPublicIdentity(
     return null
   }
   return { did: raw.did, handle: raw.handle }
+}
+
+// The picker only needs joined Cursor metadata. It never unlocks an account.
+export function listCursorResumeReferences(): Array<CursorResumeReference & { handle: string; modifiedAt: number }> {
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(STORAGE_DIR, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  return entries.flatMap(entry => {
+    if (!entry.isFile() || !/^identity-[0-9a-f]{16}\.json$/.test(entry.name)) return []
+    const file = path.join(STORAGE_DIR, entry.name)
+    const disk = readDiskShape(file)
+    const identity = publicIdentity(disk)
+    const reference = disk?.cursorResume
+    const identifier = reference && typeof reference.identifier === 'string' ? canonicalUuid(reference.identifier) : null
+    if (!identity || !identifier || identityPath(identifier) !== file || !validResumeProject(reference?.project)) return []
+    return [{ identifier, project: reference.project, handle: identity.handle, modifiedAt: Date.parse(disk?.createdAt ?? '') || 0 }]
+  })
 }
 
 interface EncryptedInner {
@@ -182,6 +218,7 @@ interface OnDiskShape {
   // first registerPushTarget response supplies a baseline. The legacy ISO
   // field above remains readable indefinitely for dormant-session upgrades.
   lastSeenNotificationCursor?: string | null
+  cursorResume?: CursorResumeReference
   ciphertext: string
   nonce: string
   tag: string
@@ -276,6 +313,7 @@ export function saveIdentity(identity: Identity, capturedUuid?: string): void {
   // both on first join and on JWT refresh (cursor must not regress and lose the
   // push-mode advance).
   const existingDisk = readDiskShape(p)
+  const binding = cursorSessionBinding()
   const createdAt = new Date().toISOString()
   const envelope = encryptInner(
     {
@@ -296,6 +334,7 @@ export function saveIdentity(identity: Identity, capturedUuid?: string): void {
     lastSeenNotificationAt: existingDisk?.lastSeenNotificationAt ?? null,
     lastSeenNotificationCursor:
       existingDisk?.lastSeenNotificationCursor ?? null,
+    cursorResume: existingDisk?.cursorResume ?? (binding?.identifier === uuid ? binding : undefined),
     ...envelope,
   }
   // Atomic write: tmp + rename. SIGKILL between truncate and final flush on a

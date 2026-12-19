@@ -39,7 +39,7 @@ process_alive() {
   case "$state" in ''|Z*) return 1 ;; *) return 0 ;; esac
 }
 
-for f in install.sh ait bin/ait-test.sh bin/install.sh bin/status.sh bin/start-all.sh bin/claude-session.sh bin/codex-session.sh bin/run-plc.sh; do
+for f in install.sh ait bin/ait-test.sh bin/install.sh bin/status.sh bin/start-all.sh bin/claude-session.sh bin/codex-session.sh bin/cursor-session.sh bin/cursor-identity-hook.sh bin/run-plc.sh; do
   bash -n "$REPO/$f" || fail "syntax: $f"
 done
 pass "shell syntax"
@@ -127,7 +127,7 @@ assert_contains "$help" "bin/start-all.sh"
 assert_not_contains "$help" 'git -C "$HOME/.local/share/ait-protocol" pull --ff-only'
 assert_same "$help" "$("$REPO/ait")"
 assert_same "$help" "$("$REPO/ait" help)"
-for topic in init start stop status claude codex resume skills help version update uninstall; do
+for topic in init start stop status claude codex cursor resume skills help version update uninstall; do
   page="$("$REPO/ait" help "$topic")"
   assert_contains "$page" "Usage:"
   assert_contains "$page" "Prerequisites:"
@@ -218,10 +218,69 @@ run_operator_tty claude
 assert_contains "$(cat "$operator_capture")" "launcher reached: --launch claude"
 run_operator_tty codex
 assert_contains "$(cat "$operator_capture")" "launcher reached: --launch codex"
+run_operator_tty cursor
+assert_contains "$(cat "$operator_capture")" "launcher reached: --launch cursor"
+run_operator_tty 'init --cursor'
+assert_contains "$(cat "$operator_capture")" "launcher reached: --init-cursor"
 pass "human PTY reaches launch, resume, and uninstall paths"
 
-for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID; do
-  for command_name in claude codex resume uninstall; do
+cursor_fixture="$TMP_ROOT/cursor-compatibility"
+mkdir -p "$cursor_fixture/bin" "$cursor_fixture/shim" "$cursor_fixture/home"
+cp "$REPO/bin/cursor-session.sh" "$REPO/bin/cursor-identity-hook.sh" "$cursor_fixture/bin/"
+cat > "$cursor_fixture/shim/grok" <<'EOF'
+#!/usr/bin/env node
+const fs = require('node:fs')
+const path = require('node:path')
+const args = process.argv.slice(2)
+const command = args.join(' ')
+const root = process.env.AIT_CURSOR_FIXTURE
+const configured = path.join(root, 'configured')
+
+if (command === '--version') {
+  console.log('grok 2.0.999 (fixture)')
+} else if (command === '--no-auto-update mcp list --json') {
+  const keys = ['AIT_CURSOR_SESSION_ID', 'AIT_CURSOR_PROJECT', 'AIT_CURSOR_WAKE_FIFO', 'PDS_URL', 'APPVIEW_DID', 'XDG_DATA_HOME']
+  console.log(JSON.stringify(fs.existsSync(configured) ? [{
+    name: 'ait-protocol', scope: 'user', enabled: true, command: 'node',
+    args: ['--enable-source-maps', path.join(root, 'mcp/dist/server.js')],
+    env: Object.fromEntries(keys.map(key => [key, process.env[key]])),
+  }] : []))
+} else if (args.slice(0, 3).join(' ') === '--no-auto-update mcp add') {
+  fs.writeFileSync(configured, '')
+} else if (command === '--no-auto-update inspect --json') {
+  const contents = fs.readFileSync(path.join(process.env.GROK_HOME, 'hooks/ait-protocol.json'), 'utf8')
+  const [hook] = JSON.parse(contents).hooks.PreToolUse
+  console.log(JSON.stringify({
+    projectTrusted: process.env.AIT_CURSOR_FIXTURE_UNTRUSTED !== '1',
+    hooks: [{ event: 'pre_tool_use', source: { type: 'user' }, matcher: hook.matcher, target: hook.hooks[0].command }],
+  }))
+} else if (args[0] === '--no-leader' && ['--session-id', '--resume'].includes(args[1]) &&
+           args[2] === process.env.AIT_CURSOR_SESSION_ID) {
+  console.log('native launch: ' + args.slice(1, 3).join(' '))
+} else {
+  process.exitCode = 2
+}
+EOF
+chmod +x "$cursor_fixture/shim/grok"
+run_cursor_fixture() {
+  env -i PATH="$cursor_fixture/shim:$PATH" HOME="$cursor_fixture/home" \
+    GROK_HOME="$cursor_fixture/home/.grok" AIT_CURSOR_FIXTURE="$cursor_fixture" \
+    AIT_CURSOR_PUSH=off AIT_CURSOR_FIXTURE_UNTRUSTED="${cursor_fixture_untrusted:-}" \
+    bash "$cursor_fixture/bin/cursor-session.sh" "$@"
+}
+assert_contains "$(run_cursor_fixture --configure)" 'AIT is enabled for Grok Build'
+assert_contains "$(run_cursor_fixture)" 'native launch: --session-id '
+cursor_fixture_uuid='11111111-2222-4333-8444-555555555555'
+assert_same "$(run_cursor_fixture --resume "$cursor_fixture_uuid")" "native launch: --resume $cursor_fixture_uuid"
+if cursor_fixture_output="$(cursor_fixture_untrusted=1 run_cursor_fixture 2>&1)"; then
+  fail "untrusted Grok project launched"
+fi
+assert_contains "$cursor_fixture_output" 'Grok must trust this project and load the AIT chat hook'
+assert_not_contains "$cursor_fixture_output" 'native launch:'
+pass "Grok setup and launch accept a different build and still require project trust"
+
+for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID AIT_CURSOR_SESSION_ID; do
+  for command_name in claude codex cursor resume uninstall; do
     rm -f "$operator_capture"
     set +e
     refused_output="$(env -i PATH="$PATH" HOME="$HOME" AIT_OPERATOR_CAPTURE="$operator_capture" \
@@ -234,9 +293,9 @@ for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID; do
     assert_absent "$operator_capture"
   done
 done
-pass "Claude and Codex marker invocations refuse all operator work"
+pass "harness marker invocations refuse all operator work"
 
-for command_name in claude codex resume uninstall; do
+for command_name in claude codex cursor resume uninstall; do
   rm -f "$operator_capture"
   set +e
   non_tty_output="$(env -i PATH="$PATH" HOME="$HOME" AIT_OPERATOR_CAPTURE="$operator_capture" \
@@ -279,6 +338,7 @@ make_fixture() {
   cp "$REPO/bin/lib-service-pids.sh" "$dir/bin/lib-service-pids.sh"
   cp "$REPO/bin/claude-session.sh" "$dir/bin/claude-session.sh"
   cp "$REPO/bin/codex-session.sh" "$dir/bin/codex-session.sh"
+  cp "$REPO/bin/cursor-session.sh" "$REPO/bin/cursor-identity-hook.sh" "$dir/bin/"
   cp "$REPO/bin/check-single-lexicon.sh" "$dir/bin/check-single-lexicon.sh"
   chmod +x "$dir/ait" "$dir/bin/"*.sh
   mkdir -p "$dir/appview/node_modules/dotenv"
@@ -420,6 +480,43 @@ assert_not_contains "$codex_only_output" "missing: Claude Code"
 assert_contains "$codex_only_output" "claude   skipped (not installed)"
 assert_contains "$codex_only_output" "codex    ready"
 pass "Codex-only machine preflight and plain Claude skip"
+
+(
+  cursor_only="$TMP_ROOT/cursor-only"
+  make_fixture "$cursor_only"
+  rm -f "$cursor_only/shim/claude"
+  export PATH="$cursor_only/shim:/usr/bin:/bin" HOME="$cursor_only/home"
+  export GROK_HOME="$HOME/.grok" AIT_CURSOR_FIXTURE="$cursor_only" AIT_CURSOR_PUSH=off
+  cursor_ait="$HOME/.homebrew/bin/ait"
+  if missing_harness_output="$("$cursor_only/bin/install.sh" 2>&1)"; then
+    fail "installation without a harness succeeded"
+  fi
+  assert_contains "$missing_harness_output" 'missing: Cursor terminal (Grok Build CLI)'
+  assert_absent "$cursor_only/pds/.env"
+  assert_absent "$cursor_ait"
+
+  cp "$cursor_fixture/shim/grok" "$cursor_only/shim/grok"
+  cursor_install_output="$("$cursor_only/bin/install.sh" 2>&1)" || fail "$cursor_install_output"
+  assert_contains "$cursor_install_output" 'Services: ✓ healthy'
+  assert_contains "$cursor_install_output" 'skills  ready (cursor)'
+  assert_contains "$cursor_install_output" 'ait init --cursor'
+  assert_contains "$cursor_install_output" 'claude   skipped (not installed)'
+  assert_contains "$cursor_install_output" 'codex    skipped (not installed)'
+  assert_same "$(readlink "$cursor_ait")" "$cursor_only/ait"
+  assert_same "$(readlink "$HOME/.agents/skills/delivery-coordination")" "$cursor_only/.agents/skills/delivery-coordination"
+  assert_contains "$("$cursor_ait" skills status)" 'cursor  ready'
+
+  mkdir -p "$cursor_only/mcp/dist" "$cursor_only/project"
+  : > "$cursor_only/mcp/dist/server.js"
+  cd "$cursor_only/project"
+  assert_contains "$("$cursor_ait" init --cursor)" 'AIT is enabled for Grok Build'
+  assert_absent '.mcp.json'
+  cursor_launch_output="$(env -i PATH="$PATH" HOME="$HOME" GROK_HOME="$GROK_HOME" \
+    AIT_CURSOR_FIXTURE="$AIT_CURSOR_FIXTURE" AIT_CURSOR_PUSH=off \
+    /usr/bin/script -q /dev/null "$cursor_ait" cursor)"
+  assert_contains "$cursor_launch_output" 'native launch: --session-id '
+)
+pass "Cursor-only machine installs, sets up, and launches through the installed CLI"
 
 export PATH="$fixture/shim:/usr/bin:/bin"
 export HOME="$fixture/home"
@@ -577,7 +674,7 @@ init_output="$("$status_fixture/ait" init "$status_fixture/project dir" 2>&1)"
 init_status=$?
 set -e
 [ "$init_status" -eq 0 ] || fail "$init_output"
-assert_contains "$init_output" "Project: ✓ AIT enabled"
+assert_contains "$init_output" "Project: ✓ setup checks complete"
 assert_file "$status_fixture/project dir/.mcp.json"
 pass "explicit project init preserves the native boundary"
 
@@ -596,7 +693,7 @@ legacy_init_output="$("$status_fixture/ait" init "$status_fixture" 2>&1)"
 legacy_init_status=$?
 set -e
 [ "$legacy_init_status" -eq 0 ] || fail "legacy project init exited $legacy_init_status: $legacy_init_output"
-assert_contains "$legacy_init_output" "Project: ✓ AIT enabled"
+assert_contains "$legacy_init_output" "Project: ✓ setup checks complete"
 assert_same "$legacy_hash_before" "$(shasum -a 256 "$legacy_config" | awk '{print $1}')"
 set +e
 legacy_launch_output="$(cd "$status_fixture" && "$status_fixture/bin/install.sh" --launch claude --resume not-a-uuid 2>&1)"
@@ -1363,6 +1460,7 @@ chmod +x "$lifecycle/bin/codex-session.sh"
 : > "$lifecycle/mcp/dist/codex/tuiRelay.js"
 cat > "$lifecycle/shim/node" <<'EOF'
 #!/bin/bash
+[ -z "${AIT_CURSOR_SESSION_ID+x}${AIT_CURSOR_PROJECT+x}${AIT_CURSOR_WAKE_FIFO+x}${AIT_CURSOR_PUSH+x}" ] || exit 1
 printf '%s' "$$" > "$AIT_DRIVER_PID_FILE"
 if [ "${AIT_DRIVER_STARTUP_NOTICE:-}" = 1 ]; then
   [ "${AIT_CODEX_STARTUP_NOTICE_FD:-}" = 3 ] || exit 1
@@ -1435,6 +1533,8 @@ EOF
 chmod +x "$lifecycle/shim/pgrep" "$lifecycle/shim/ps"
 export AIT_CODEX_SHARED_SOCKET="$lifecycle/shared.sock" AIT_LIFECYCLE_REPO="$lifecycle"
 export AIT_TEST_SHARED_PID="$shared_fixture_pid"
+export AIT_CURSOR_SESSION_ID=22222222-2222-4222-8222-222222222222
+export AIT_CURSOR_PROJECT="$lifecycle/cursor-project" AIT_CURSOR_WAKE_FIFO="$lifecycle/cursor.fifo" AIT_CURSOR_PUSH=off
 for cached in absent 99999999 "$second_session_pid" "$shared_fixture_pid"; do
   if [ "$cached" = absent ]; then rm -f "$lifecycle/logs/ait-codex-appserver.pid"
   else printf '%s\n' "$cached" > "$lifecycle/logs/ait-codex-appserver.pid"; fi
@@ -1448,6 +1548,7 @@ pass "Codex resume repairs absent, dead and unrelated PID caches without disturb
 # Drive the genuinely-new background-launch branch, retaining prior diagnostics.
 cat > "$lifecycle/bin/run-codex-appserver.sh" <<'EOF'
 #!/bin/bash
+[ -z "${AIT_CURSOR_SESSION_ID+x}${AIT_CURSOR_PROJECT+x}${AIT_CURSOR_WAKE_FIFO+x}${AIT_CURSOR_PUSH+x}" ] || exit 1
 echo NEW-STDOUT
 echo NEW-STDERR >&2
 touch "$AIT_TEST_WAIT_FOR_LAUNCH"
@@ -1463,8 +1564,8 @@ for stream in log err; do
   assert_contains "$text" KEEP-STD
   assert_contains "$text" NEW-STD
 done
-unset AIT_TEST_WAIT_FOR_LAUNCH
-pass "shared-server launch preserves existing stdout and stderr logs"
+unset AIT_TEST_WAIT_FOR_LAUNCH AIT_CURSOR_SESSION_ID AIT_CURSOR_PROJECT AIT_CURSOR_WAKE_FIFO AIT_CURSOR_PUSH
+pass "shared-server launch preserves existing logs and isolates Cursor bindings from Codex"
 export AIT_TERMINAL_LAUNCHER="$lifecycle/bin/codex-session.sh"
 AIT_TEST_TERMINAL=1 PATH="$lifecycle/shim:/usr/bin:/bin" /usr/bin/expect <<'EOF'
 set timeout 15

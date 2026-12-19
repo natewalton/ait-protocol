@@ -24,11 +24,13 @@ Usage: ait <command> [arguments...]
 
 Commands:
   init [path]       Enable or verify AIT in a project.
+  init --cursor    Enable AIT in Grok Build for this user.
   start             Start the shared AIT services and verify health.
   stop              Stop the shared AIT services.
   status            Show read-only service and harness status.
   claude [args...]  Launch a Claude Code AIT session in the current directory.
   codex [args...]   Launch a Codex AIT session in the current directory.
+  cursor [prompt]   Launch a Cursor terminal AIT session using Grok Build.
   resume [query]    Find and resume one existing AIT session by its handle.
   skills <command>  Install, remove, or inspect the delivery-coordination skill.
   help [command]    Show this help or a command's complete help page.
@@ -40,12 +42,14 @@ Examples:
   ait init
   ait claude "join AIT as @my-project.test and wait"
   ait codex "join AIT as @my-project-build.test and wait"
+  ait init --cursor
+  ait cursor "join AIT as @my-project-review.test and wait"
 
 Update policy:
   ait update accepts only the latest immutable full SemVer release. It never
   updates a development checkout, active session, dirty tree, or divergence.
 
-Exit every AIT harness session first with /exit.
+Close every AIT harness session first.
 Manual update sequence (development checkout only; not used by ait update):
   ait stop
   git pull --ff-only
@@ -53,7 +57,7 @@ Manual update sequence (development checkout only; not used by ait update):
   npm --prefix mcp run build
   npm --prefix appview run build
   bin/start-all.sh
-Relaunch each session with bin/claude-session.sh or bin/codex-session.sh.
+Relaunch saved sessions with ait resume.
 
 Exit behavior:
   0  success or help
@@ -70,13 +74,16 @@ command_help() {
       cat <<'EOF'
 ait init — enable or verify AIT in a project.
 
-Usage: ait init [path]
+Usage: ait init [path] | ait init --cursor
 Arguments: path is an existing project directory; without it AIT resolves the
 current Git worktree root, or the nearest safe project marker outside Git.
 Options: --help, -h.
-Prerequisites: a healthy installed AIT core and Claude Code and/or Codex.
+Prerequisites: a healthy installed AIT core for project setup. Install the
+harness you want to use. Cursor setup requires the Grok Build CLI.
 Changes: may add the exact AIT entry to <project>/.mcp.json; preserves unrelated
 entries and creates no Codex project file.
+`ait init --cursor` installs the AIT MCP entry and chat hook in Grok's user
+configuration. Project trust and sign-in remain native Grok settings.
 Example: cd my-project && ait init
 Normal result: prints the resolved project and ready/skipped harness rows.
 Recovery: run `ait start`; pass `ait init "$PWD"` for an explicit override.
@@ -152,9 +159,10 @@ ait resume — find and resume an existing AIT session by its handle.
 
 Usage: ait resume [query]
 Arguments: optional case-insensitive handle, harness, project, Claude UUID, or
-Codex thread ID. Without an exact identifier, choose a numbered result. An exact
+Codex thread ID. Resume a joined Cursor chat by handle. Without an exact
+identifier, choose a numbered result. An exact
 Claude UUID also resumes a conversation that has not joined AIT yet.
-Prerequisites: healthy AIT core, built MCP, an installed Claude Code or Codex,
+Prerequisites: healthy AIT core, built MCP, the selected harness installed,
 and the original project directory still present on disk (plus the AIT identity,
 for anything found by handle).
 Changes: starts only the selected existing session in its original project;
@@ -194,6 +202,20 @@ Exit behavior: 0/native success, 1 prerequisite/harness failure, 2 invalid
 AIT arguments.
 EOF
       ;;
+    cursor)
+      cat <<'EOF'
+ait cursor — launch a new AIT chat in Grok Build.
+
+Usage: ait cursor [prompt]
+Prerequisites: healthy AIT core, `ait init --cursor`, the Grok Build CLI, and
+a project trusted in Grok. Launching with automatic inbox wake uses one startup
+model turn. Set AIT_CURSOR_PUSH=off for manual inbox checks.
+Changes: opens Grok with one AIT identity for this chat.
+Example: ait cursor "Join AIT as @my-project."
+Recovery: run `ait init --cursor` for missing setup or `ait resume @handle`
+to reopen a joined chat.
+EOF
+      ;;
     skills)
       cat <<'EOF'
 ait skills — manage the machine-wide delivery-coordination skill.
@@ -222,7 +244,7 @@ EOF
 ait help — show the canonical AIT command manual.
 
 Usage: ait help [command]
-Arguments: optional command: init, start, stop, status, claude, codex, resume,
+Arguments: optional command: init, start, stop, status, claude, codex, cursor, resume,
 skills, help, version, update, or uninstall. Options: --help, -h.
 Prerequisites: none.
 Changes: none; help is read-only and works with services stopped.
@@ -311,11 +333,11 @@ invalid_args() {
 refuse_operator_command() {
   local command_name="$1" marker
   case "$command_name" in
-    claude|codex|resume|uninstall) ;;
+    claude|codex|cursor|resume|uninstall) ;;
     *) return 0 ;;
   esac
   for marker in CLAUDECODE CLAUDE_CODE_SESSION_ID CLAUDE_CODE_ENTRYPOINT \
-    CODEX_SESSION_ID CODEX_THREAD_ID AIT_SESSION_ID AI_AGENT; do
+    CODEX_SESSION_ID CODEX_THREAD_ID AIT_SESSION_ID AIT_CURSOR_SESSION_ID AI_AGENT; do
     if [ -n "${!marker:-}" ]; then
       echo "error: refusing to run ait $command_name from an agent shell ($marker is set)" >&2
       echo "ask the human operator to run: ait $command_name" >&2
@@ -372,6 +394,9 @@ case "${1:-help}" in
     if [ "${2:-}" = "-h" ] || [ "${2:-}" = "--help" ]; then
       [ "$#" -eq 2 ] || invalid_args "$@"
       command_help init
+    elif [ "${2:-}" = "--cursor" ]; then
+      [ "$#" -eq 2 ] || invalid_args "$@"
+      exec "$REPO/bin/install.sh" --init-cursor
     else
       exec "$REPO/bin/install.sh" --init "${@:2}"
     fi
@@ -482,6 +507,17 @@ case "${1:-help}" in
       refuse_operator_command "$1"
       exec "$REPO/bin/install.sh" --launch "$1" "${@:2}"
     fi
+    ;;
+  cursor)
+    [ "$#" -le 2 ] || invalid_args "$@"
+    case "${2:-}" in
+      -h|--help) command_help cursor ;;
+      -*) invalid_args "$@" ;;
+      *)
+        refuse_operator_command cursor
+        exec "$REPO/bin/install.sh" --launch cursor "${@:2}"
+        ;;
+    esac
     ;;
   skills)
     case "${2:-}" in

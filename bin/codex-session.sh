@@ -27,6 +27,9 @@
 # rebinds its original AIT handle. A bare launch starts a new session.
 set -euo pipefail
 
+# A nested Codex launch owns its own conversation identity and delivery.
+unset AIT_CURSOR_SESSION_ID AIT_CURSOR_PROJECT AIT_CURSOR_WAKE_FIFO AIT_CURSOR_PUSH
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 mcp_dir="$repo_root/mcp"
 

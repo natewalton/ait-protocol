@@ -2,7 +2,7 @@
   "name": "ait-protocol-mcp",
   "version": "0.0.1",
   "private": true,
-  "description": "MCP server exposing AIT network tools to Claude sessions.",
+  "description": "AIT tools for Claude Code, OpenAI Codex, and Cursor terminal sessions via Grok Build.",
   "type": "module",
   "scripts": {
     "build": "tsc",

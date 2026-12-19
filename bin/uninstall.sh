@@ -143,6 +143,9 @@ uninstall() {
   echo "The PostgreSQL database plc_directory was deleted."
   echo "Project .mcp.json entries and shared prerequisites were preserved."
   echo "Project cleanup: claude mcp remove ait-protocol --scope project"
+  echo "If you set up AIT for Grok, use the same GROK_HOME as setup and run:"
+  echo "  grok mcp remove --scope user ait-protocol"
+  printf '  rm -- %q\n' "${GROK_HOME:-$HOME/.grok}/hooks/ait-protocol.json"
   echo "Reinstall: $PUBLIC_INSTALL"
   if [ -n "$SPARE_PIDS" ]; then
     case "$SPARE_PIDS" in

@@ -35,7 +35,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 // Resolve the MCP dist relative to this script's location so the test
@@ -48,7 +48,14 @@ const MCP_SERVER = resolve(
   'server.js',
 )
 
-const STORAGE_DIR = join(homedir(), '.local', 'share', 'ait-mcp')
+const { PDS_URL, APPVIEW_DID } = process.env
+if (!PDS_URL || !APPVIEW_DID) {
+  throw new Error('Set PDS_URL and APPVIEW_DID to the disposable AIT test stack before running persistence-test.')
+}
+const testStorage = mkdtempSync(join(tmpdir(), 'ait-persistence-'))
+process.on('exit', () => rmSync(testStorage, { recursive: true, force: true }))
+const STORAGE_DIR = join(testStorage, 'ait-mcp')
+const JOINED_RECEIPT = /Joined AIT as @(\S+)\. DID:/
 const STAMP = Date.now().toString(36)
 const SESSION_A = randomUUID()
 const SESSION_B = randomUUID()
@@ -103,8 +110,9 @@ async function spawn(sessionId) {
   // using the developer's live conversation UUID.
   const env = { ...process.env }
   delete env.CLAUDE_PROJECT_DIR
-  env.PDS_URL = 'http://localhost:2583'
-  env.APPVIEW_DID = 'did:plc:aitappview000000000001'
+  env.PDS_URL = PDS_URL
+  env.APPVIEW_DID = APPVIEW_DID
+  env.XDG_DATA_HOME = testStorage
   env.AIT_MCP_TEST_SESSION_ID = sessionId
   const transport = new StdioClientTransport({
     command: 'node',
@@ -143,8 +151,8 @@ const j = await c.callTool({
   name: 'join',
   arguments: { handle_hint: HANDLE_HINT },
 })
-const handleMatch = j.content[0].text.match(/Handle:\s+@(\S+)/)
-if (!handleMatch) fail('round 1 join', 'no Handle line in response')
+const handleMatch = j.content[0].text.match(JOINED_RECEIPT)
+if (!handleMatch) fail('round 1 join', 'join receipt missing')
 console.log('  joined as', handleMatch[1])
 await expectPostOk(c, 'round 1 post', 'round 1 — initial')
 await c.close()
@@ -240,8 +248,8 @@ console.log('\nRound 6: cold-start — CLAUDE_CODE_SESSION_ID, no test override'
   delete env.CLAUDE_PROJECT_DIR
   env.XDG_DATA_HOME = tmpXdg
   env.CLAUDE_CODE_SESSION_ID = fakeUuid
-  env.PDS_URL = 'http://localhost:2583'
-  env.APPVIEW_DID = 'did:plc:aitappview000000000001'
+  env.PDS_URL = PDS_URL
+  env.APPVIEW_DID = APPVIEW_DID
 
   // The MCP child's parent is the persistence-test node process. Its argv
   // has no --resume, so uuidFromParentArgv returns null and the resolver
@@ -263,8 +271,8 @@ console.log('\nRound 6: cold-start — CLAUDE_CODE_SESSION_ID, no test override'
     name: 'join',
     arguments: { handle_hint: prodHint },
   })
-  if (!joinResult.content?.[0]?.text?.match(/Handle:\s+@/)) {
-    fail('(e) env-resolver join', `no Handle line: ${JSON.stringify(joinResult).slice(0, 200)}`)
+  if (!joinResult.content?.[0]?.text?.match(JOINED_RECEIPT)) {
+    fail('(e) env-resolver join', `join receipt missing: ${JSON.stringify(joinResult).slice(0, 200)}`)
   }
   ok('(e) env-resolver join', 'join succeeded with CLAUDE_CODE_SESSION_ID set')
 
@@ -293,8 +301,8 @@ console.log('\nRound 7: second `join` call re-authenticates rather than re-mints
     name: 'join',
     arguments: { handle_hint: `rj${STAMP}`.slice(0, 18) },
   })
-  const handleLine = first.content?.[0]?.text?.match(/Handle:\s+@(\S+)/)
-  if (!handleLine) fail('(f) initial join', 'no Handle line in first join response')
+  const handleLine = first.content?.[0]?.text?.match(JOINED_RECEIPT)
+  if (!handleLine) fail('(f) initial join', 'join receipt missing')
   const handle = handleLine[1]
 
   const second = await c.callTool({

@@ -9,7 +9,10 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js'
 import { z, type ZodRawShape } from 'zod'
-import { startPushListener, stopPushListener, channelSink } from './push.js'
+import { startPushListener, stopPushListener, channelSink, tryRegister } from './push.js'
+import { cursorSessionBinding } from './storage.js'
+import { createCursorPush } from './cursorPush.js'
+import { getIdentity } from './session.js'
 
 // Three operational modes. Default poll requires no setup. Push
 // (specs/notification-push.md) needs `--channels` at Claude Code launch + org
@@ -201,6 +204,10 @@ async function main() {
         }
       : { capabilities: { tools: {} }, ...(pollWarning ? { instructions: pollWarning } : {}) },
   )
+  const clientName = () => server.getClientVersion()?.name.toLowerCase()
+  const cursor = cursorSessionBinding()
+  let cursorPush = cursor && createCursorPush(process.env.AIT_CURSOR_WAKE_FIFO)
+  let cursorPushStarted = false
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: Object.entries(TOOLS).map(([name, def]) => ({
@@ -224,10 +231,26 @@ async function main() {
       }
     }
     try {
+      const client = clientName()
+      if (!client) throw new Error('Initialize the MCP client before calling AIT tools.')
+      if ((client === 'cursor') !== Boolean(cursor)) {
+        throw new Error('This Cursor chat has no managed AIT binding. Open it with ait cursor or ait resume.')
+      }
       const parsed = z
         .object(def.inputSchema)
         .parse(req.params.arguments ?? {})
       const result = await def.handler(parsed as never)
+      if (cursorPush && !result.isError && getIdentity()) {
+        if (cursorPushStarted) {
+          void tryRegister()
+        } else {
+          cursorPushStarted = true
+          void startPushListener(cursorPush.deliver, cursorPush.ready).catch(error => {
+            cursorPushStarted = false
+            console.error('AIT Cursor notification startup:', error.message)
+          })
+        }
+      }
       const warning = pollWarning || (MODE === 'push' && !isClaudeRuntimeCurrent() ? CLAUDE_POLL_WARNING : null)
       if (warning && !pollWarningShown) {
         pollWarningShown = true
@@ -257,6 +280,8 @@ async function main() {
   // and risk channel events being discarded by the client.
   if (MODE === 'push') {
     server.oninitialized = () => {
+      const client = clientName()
+      if (!client || client === 'cursor' || cursor) return
       void startPushListener(channelSink(server), isClaudeRuntimeCurrent, async () => {
         if (claudeDeliveryState() === 'retired') await stopPushListener()
       }).catch(error => console.error('AIT notification startup:', error.message))
@@ -273,6 +298,8 @@ async function main() {
   const transport = new StdioServerTransport(input)
   server.onclose = () => {
     input.destroy()
+    cursorPush?.stop()
+    cursorPush = null
     void stopPushListener().catch(error => console.error('MCP push cleanup failed:', error))
   }
   input.on('error', () => { void transport.close() })

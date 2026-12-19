@@ -25,6 +25,7 @@ import { appViewCall } from './atproto/pdsClient.js'
 import { getIdentity } from './session.js'
 import {
   compareAndSwapNotificationCursor,
+  cursorSessionBinding,
   getNotificationRegistrationCheckpoint,
   updateLastSeenNotificationCursor,
 } from './storage.js'
@@ -50,6 +51,7 @@ const REREGISTER_INTERVAL_MS = 30_000
 const REGISTER_TIMEOUT_MS = 5_000
 
 let listenerUrl: string | null = null
+let listenerCanRegister: () => boolean = () => false
 let registerInFlight: Promise<void> | null = null
 let listenerServer: http.Server | null = null
 let listenerGeneration = 0
@@ -77,9 +79,13 @@ export async function startPushListener(
     })
   })
 
-  await new Promise<void>((resolve) =>
-    httpServer.listen(0, '127.0.0.1', resolve),
-  )
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject)
+    httpServer.listen(0, '127.0.0.1', () => {
+      httpServer.off('error', reject)
+      resolve()
+    })
+  })
   if (listenerGeneration !== generation) {
     httpServer.closeAllConnections?.()
     await new Promise<void>(resolve => httpServer.close(() => resolve()))
@@ -88,6 +94,7 @@ export async function startPushListener(
   const addr = httpServer.address() as AddressInfo
   listenerServer = httpServer
   listenerUrl = `http://127.0.0.1:${addr.port}/notify`
+  listenerCanRegister = canRegister
   // Visible on the MCP's stderr (Claude Code's debug log) so a paired-up
   // smoke test or operator can find the ephemeral port without spelunking
   // /proc or lsof. Harmless in production — stderr isn't user-facing.
@@ -126,6 +133,7 @@ export async function stopPushListener(): Promise<void> {
   heartbeatWake?.()
   heartbeatWake = null
   listenerUrl = null
+  listenerCanRegister = () => false
   registerController?.abort()
   registerController = null
   await registerInFlight
@@ -147,8 +155,12 @@ export async function tryRegister(
   registerCall: RegisterCall = appViewCall,
   timeoutMs = REGISTER_TIMEOUT_MS,
 ): Promise<void> {
+  const cursor = cursorSessionBinding() !== null
+  const stillEligible = () => listenerUrl !== null && (cursor ? listenerCanRegister() : canRegister() && isClaudeRuntimeCurrent())
   try {
-    if (!listenerUrl || !getIdentity() || !claimClaudeDelivery(getNotificationRegistrationCheckpoint()) || !canRegister() || !isClaudeRuntimeCurrent()) return
+    if (!listenerUrl || !getIdentity()) return
+    if (!cursor && !claimClaudeDelivery(getNotificationRegistrationCheckpoint())) return
+    if (!stillEligible()) return
   } catch (error) {
     // A late native handover may not have an identity yet. Keep the existing
     // listener/heartbeat alive so the next beat can resolve the same UUID.
@@ -167,7 +179,7 @@ export async function tryRegister(
     registerController = controller
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      if (!canRegister() || !isClaudeRuntimeCurrent()) return
+      if (!stillEligible()) return
       const result = await registerCall<{ status: 'ok'; cursor: string }>(
         'ait.notification.registerPushTarget',
         { data, signal: controller.signal },
@@ -175,7 +187,7 @@ export async function tryRegister(
       // AppView returns the normalized starting cursor: for legacy `since` this
       // is its loss-safe seq predecessor; for a fresh identity it is the initial
       // baseline. Do not overwrite a cursor advanced by concurrent live delivery.
-      if (canRegister() && isClaudeRuntimeCurrent()) compareAndSwapNotificationCursor(checkpoint.value, result.cursor)
+      if (stillEligible()) compareAndSwapNotificationCursor(checkpoint.value, result.cursor)
     } catch (err) {
       console.error('registerPushTarget error:', err)
     } finally {

@@ -30,7 +30,7 @@ Commands:
   status            Show read-only service and harness status.
   claude [args...]  Launch a Claude Code AIT session in the current directory.
   codex [args...]   Launch a Codex AIT session in the current directory.
-  cursor [prompt]   Launch a Grok Build AIT session in the current directory.
+  cursor [prompt]   Launch a Cursor terminal AIT session using Grok Build.
   resume [query]    Find and resume one existing AIT session by its handle.
   skills <command>  Install, remove, or inspect the delivery-coordination skill.
   help [command]    Show this help or a command's complete help page.
@@ -42,12 +42,14 @@ Examples:
   ait init
   ait claude "join AIT as @my-project.test and wait"
   ait codex "join AIT as @my-project-build.test and wait"
+  ait init --cursor
+  ait cursor "join AIT as @my-project-review.test and wait"
 
 Update policy:
   ait update accepts only the latest immutable full SemVer release. It never
   updates a development checkout, active session, dirty tree, or divergence.
 
-Exit every AIT harness session first with /exit.
+Close every AIT harness session first.
 Manual update sequence (development checkout only; not used by ait update):
   ait stop
   git pull --ff-only
@@ -55,7 +57,7 @@ Manual update sequence (development checkout only; not used by ait update):
   npm --prefix mcp run build
   npm --prefix appview run build
   bin/start-all.sh
-Relaunch each session with bin/claude-session.sh or bin/codex-session.sh.
+Relaunch saved sessions with ait resume.
 
 Exit behavior:
   0  success or help
@@ -76,8 +78,8 @@ Usage: ait init [path] | ait init --cursor
 Arguments: path is an existing project directory; without it AIT resolves the
 current Git worktree root, or the nearest safe project marker outside Git.
 Options: --help, -h.
-Prerequisites: a healthy installed AIT core and Claude Code and/or Codex for
-project setup. Cursor setup requires a built AIT MCP and the Grok Build CLI.
+Prerequisites: a healthy installed AIT core for project setup. Install the
+harness you want to use. Cursor setup requires the Grok Build CLI.
 Changes: may add the exact AIT entry to <project>/.mcp.json; preserves unrelated
 entries and creates no Codex project file.
 `ait init --cursor` installs the AIT MCP entry and chat hook in Grok's user

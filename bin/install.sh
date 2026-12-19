@@ -32,7 +32,7 @@ missing_prereq() {
 }
 
 preflight() {
-  local failed=0 claude_installed=0 codex_installed=0 node_version node_major node_minor
+  local failed=0 claude_installed=0 codex_installed=0 cursor_installed=0 node_version node_major node_minor
   echo "Prerequisites"
   if [ "$(uname -s 2>/dev/null || true)" != "Darwin" ]; then
     missing_prereq "macOS" "Run AIT on macOS." "https://github.com/natewalton/ait-protocol"
@@ -72,9 +72,12 @@ preflight() {
   fi
   command -v claude >/dev/null 2>&1 && claude_installed=1
   command -v codex >/dev/null 2>&1 && codex_installed=1
-  if [ "$claude_installed" -eq 0 ] && [ "$codex_installed" -eq 0 ]; then
+  command -v grok >/dev/null 2>&1 && cursor_installed=1
+  if [ "$claude_installed" -eq 0 ] && [ "$codex_installed" -eq 0 ] && [ "$cursor_installed" -eq 0 ]; then
+    echo "  Install one of Claude Code, Codex, or the Cursor terminal."
     missing_prereq "Claude Code" "curl -fsSL https://claude.ai/install.sh | bash" "https://code.claude.com/docs/en/getting-started"
     missing_prereq "Codex" "curl -fsSL https://chatgpt.com/codex/install.sh | sh" "https://learn.chatgpt.com/docs/codex/cli"
+    missing_prereq "Cursor terminal (Grok Build CLI)" "Install the grok command." "https://docs.grok.com/build/overview#install"
     failed=1
   fi
   if [ "$failed" -ne 0 ]; then
@@ -83,6 +86,7 @@ preflight() {
   fi
   if [ "$claude_installed" -eq 1 ]; then echo "  claude   ready"; else echo "  claude   skipped (not installed)"; fi
   if [ "$codex_installed" -eq 1 ]; then echo "  codex    ready"; else echo "  codex    skipped (not installed)"; fi
+  if [ "$cursor_installed" -eq 1 ]; then echo "  cursor   detected (Grok Build)"; else echo "  cursor   skipped (not installed)"; fi
   echo "Prerequisites: ✓"
 }
 
@@ -687,9 +691,14 @@ machine_install() {
   echo "Harnesses:"
   if command -v claude >/dev/null 2>&1; then echo "  claude   ready"; else echo "  claude   skipped (not installed)"; fi
   if command -v codex >/dev/null 2>&1; then echo "  codex    ready"; else echo "  codex    skipped (not installed)"; fi
+  if command -v grok >/dev/null 2>&1; then echo "  cursor   detected (Grok Build)"; else echo "  cursor   skipped (not installed)"; fi
   echo "Next steps:"
   echo "  cd /path/to/your/project"
-  echo "  ait init"
+  if command -v claude >/dev/null 2>&1 || command -v codex >/dev/null 2>&1; then echo "  ait init"; fi
+  if command -v grok >/dev/null 2>&1; then
+    echo "  ait init --cursor"
+    echo "  ait cursor"
+  fi
   echo "  ait help"
 }
 
@@ -810,10 +819,14 @@ init_project() {
   else
     echo "  claude   skipped (not installed)"
   fi
-  echo "Project: ✓ AIT enabled"
+  echo "Project: ✓ setup checks complete"
   echo "Next steps:"
   if command -v claude >/dev/null 2>&1; then echo "  ait claude"; fi
   if command -v codex >/dev/null 2>&1; then echo "  ait codex"; fi
+  if command -v grok >/dev/null 2>&1; then
+    echo "  ait init --cursor"
+    echo "  ait cursor"
+  fi
 }
 
 launch_harness() {

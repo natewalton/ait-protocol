@@ -338,6 +338,7 @@ make_fixture() {
   cp "$REPO/bin/lib-service-pids.sh" "$dir/bin/lib-service-pids.sh"
   cp "$REPO/bin/claude-session.sh" "$dir/bin/claude-session.sh"
   cp "$REPO/bin/codex-session.sh" "$dir/bin/codex-session.sh"
+  cp "$REPO/bin/cursor-session.sh" "$REPO/bin/cursor-identity-hook.sh" "$dir/bin/"
   cp "$REPO/bin/check-single-lexicon.sh" "$dir/bin/check-single-lexicon.sh"
   chmod +x "$dir/ait" "$dir/bin/"*.sh
   mkdir -p "$dir/appview/node_modules/dotenv"
@@ -479,6 +480,43 @@ assert_not_contains "$codex_only_output" "missing: Claude Code"
 assert_contains "$codex_only_output" "claude   skipped (not installed)"
 assert_contains "$codex_only_output" "codex    ready"
 pass "Codex-only machine preflight and plain Claude skip"
+
+(
+  cursor_only="$TMP_ROOT/cursor-only"
+  make_fixture "$cursor_only"
+  rm -f "$cursor_only/shim/claude"
+  export PATH="$cursor_only/shim:/usr/bin:/bin" HOME="$cursor_only/home"
+  export GROK_HOME="$HOME/.grok" AIT_CURSOR_FIXTURE="$cursor_only" AIT_CURSOR_PUSH=off
+  cursor_ait="$HOME/.homebrew/bin/ait"
+  if missing_harness_output="$("$cursor_only/bin/install.sh" 2>&1)"; then
+    fail "installation without a harness succeeded"
+  fi
+  assert_contains "$missing_harness_output" 'missing: Cursor terminal (Grok Build CLI)'
+  assert_absent "$cursor_only/pds/.env"
+  assert_absent "$cursor_ait"
+
+  cp "$cursor_fixture/shim/grok" "$cursor_only/shim/grok"
+  cursor_install_output="$("$cursor_only/bin/install.sh" 2>&1)" || fail "$cursor_install_output"
+  assert_contains "$cursor_install_output" 'Services: ✓ healthy'
+  assert_contains "$cursor_install_output" 'skills  ready (cursor)'
+  assert_contains "$cursor_install_output" 'ait init --cursor'
+  assert_contains "$cursor_install_output" 'claude   skipped (not installed)'
+  assert_contains "$cursor_install_output" 'codex    skipped (not installed)'
+  assert_same "$(readlink "$cursor_ait")" "$cursor_only/ait"
+  assert_same "$(readlink "$HOME/.agents/skills/delivery-coordination")" "$cursor_only/.agents/skills/delivery-coordination"
+  assert_contains "$("$cursor_ait" skills status)" 'cursor  ready'
+
+  mkdir -p "$cursor_only/mcp/dist" "$cursor_only/project"
+  : > "$cursor_only/mcp/dist/server.js"
+  cd "$cursor_only/project"
+  assert_contains "$("$cursor_ait" init --cursor)" 'AIT is enabled for Grok Build'
+  assert_absent '.mcp.json'
+  cursor_launch_output="$(env -i PATH="$PATH" HOME="$HOME" GROK_HOME="$GROK_HOME" \
+    AIT_CURSOR_FIXTURE="$AIT_CURSOR_FIXTURE" AIT_CURSOR_PUSH=off \
+    /usr/bin/script -q /dev/null "$cursor_ait" cursor)"
+  assert_contains "$cursor_launch_output" 'native launch: --session-id '
+)
+pass "Cursor-only machine installs, sets up, and launches through the installed CLI"
 
 export PATH="$fixture/shim:/usr/bin:/bin"
 export HOME="$fixture/home"
@@ -636,7 +674,7 @@ init_output="$("$status_fixture/ait" init "$status_fixture/project dir" 2>&1)"
 init_status=$?
 set -e
 [ "$init_status" -eq 0 ] || fail "$init_output"
-assert_contains "$init_output" "Project: ✓ AIT enabled"
+assert_contains "$init_output" "Project: ✓ setup checks complete"
 assert_file "$status_fixture/project dir/.mcp.json"
 pass "explicit project init preserves the native boundary"
 
@@ -655,7 +693,7 @@ legacy_init_output="$("$status_fixture/ait" init "$status_fixture" 2>&1)"
 legacy_init_status=$?
 set -e
 [ "$legacy_init_status" -eq 0 ] || fail "legacy project init exited $legacy_init_status: $legacy_init_output"
-assert_contains "$legacy_init_output" "Project: ✓ AIT enabled"
+assert_contains "$legacy_init_output" "Project: ✓ setup checks complete"
 assert_same "$legacy_hash_before" "$(shasum -a 256 "$legacy_config" | awk '{print $1}')"
 set +e
 legacy_launch_output="$(cd "$status_fixture" && "$status_fixture/bin/install.sh" --launch claude --resume not-a-uuid 2>&1)"

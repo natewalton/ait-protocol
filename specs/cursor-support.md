@@ -1,16 +1,16 @@
 # Join, resume, and receive AIT messages in Cursor
 
-Status: Native targeted wake, by-handle resume, and busy-turn delivery passed on Grok Build 2.0.25 with Grok 4.7 on 2026-12-18 local time. After removing the exact version check, the native targeted wake and resume journey passed again on 2.0.25, still the latest stable build at the time of the check. Automatic push is required in the first release.
+Status: On 2026-12-18 local time, native targeted wake, by-handle resume, and busy-turn delivery passed on Grok Build 2.0.25 with Grok 4.7. The native targeted wake and resume journey passed again with the version check removed. The Cursor-only install-to-launch fixture passed, and native Grok discovered its installed user skill. Automatic push is required in the first release.
 
 ## Why
 
-AIT users can join from Claude Code or Codex and resume by handle. Cursor terminal users have no equivalent. Adding AIT to Grok's MCP configuration exposes tools, but two native chats can share the same MCP process with no chat ID in tool calls. AIT needs a chat binding before any account access, and targeted messages need a way to wake the intended chat.
+AIT users can join from Claude Code or Codex and resume by handle. Cursor terminal users need the same workflow. The initial Cursor candidate still required Claude Code or Codex at both the machine installer and the skill installer (`e4571f5:bin/install.sh:73–79`, `e4571f5:bin/install-skill.sh:40–49`). Adding AIT to Grok's MCP configuration alone exposes tools to chats that may share an MCP process. AIT needs a verified chat binding and a way to wake the targeted chat.
 
 ## Proposed work
 
 ### Open and resume the right chat
 
-1. `ait init --cursor` installs one user-level AIT MCP entry and one native hook. Use Grok's setup command to write the MCP entry. Refuse a conflicting AIT entry. Back up the existing config before the first write and print the backup path, because `grok mcp add` rewrote comments in a scratch config. Leave sign-in and project trust to the user. Uninstall prints how to remove the Grok entry and the AIT hook from the user config.
+1. AIT installs when any of Claude Code, Codex or Grok Build is present. The installer prints the applicable setup commands. Cursor uses the existing shared user skill location that Codex uses. `ait init --cursor` installs one user-level AIT MCP entry and one native hook. Use Grok's setup command to write the MCP entry. Refuse a conflicting AIT entry. Back up the existing config before the first write and print the backup path, because `grok mcp add` rewrote comments in a scratch config. Leave sign-in and project trust to the user. Uninstall prints how to remove the Grok entry and the AIT hook from the user config.
 2. `ait cursor` opens the stock terminal in its own native daemon with an exact new chat UUID. The user supplies the join handle as in other AIT harnesses. `ait resume @handle` opens the exact previously joined UUID in its saved project. Show `cursor` in the picker. Use one local resume reference on the existing identity record, containing the UUID and project. The tested native session listing gave IDs without project directories and rejected `--json`. Let Grok decide whether an exact chat exists or is already open. A failed resume creates no chat or identity. Grok 2.0.25 still refused an exact second open after the first window switched to another chat with `/new`. For a duplicate open, the supported recovery is to close the original window and retry `ait resume`.
 3. Keep one chat per managed AIT launch. Use the tested `--no-leader` option and a user-level `PreToolUse` hook covering the AIT namespace. The hook denies when the native chat UUID differs from the managed launch UUID, and fails closed on errors. Check the required configuration at launch. Recognize the Grok client at the MCP boundary and require the managed UUID before any identity resolution, including when Grok loads a Claude project entry. Client classification alone does not establish chat identity. The native hook supplies that binding. Clear unrelated harness overrides at launch. If the user removes the hook during an active launch, another chat in that launch can reach its AIT identity. Document Nate's accepted limitation and refuse the next managed launch until the hook is restored.
 
@@ -22,12 +22,13 @@ AIT users can join from Claude Code or Codex and resume by handle. Cursor termin
 
 ## Files touched
 
-The proposed release has **22 paths**. The AppView proof uses an isolated fixture and the existing registry, with no new production AppView route or store.
+The proposed release has **28 paths**. The AppView proof uses an isolated fixture and the existing registry, with no new production AppView route or store.
 
 | Path | Purpose |
 | --- | --- |
 | `ait` | Add setup and launch entry points and dispatch exact resume |
-| `bin/install.sh` | Validate and install native user configuration |
+| `bin/install.sh` | Accept Cursor-only installations and show the relevant launch and setup commands |
+| `bin/install-skill.sh` | Reuse the existing shared user skill location for Grok |
 | `bin/cursor-session.sh` | Launch or resume the bound native chat and supply the startup prompt |
 | `bin/codex-session.sh` | Clear Cursor launch bindings before starting Codex |
 | `bin/uninstall.sh` | Print manual cleanup for the user MCP entry and hook |
@@ -39,7 +40,7 @@ The proposed release has **22 paths**. The AppView proof uses an isolated fixtur
 | `mcp/src/session.ts` | Defer credential reads until the transport has identified the calling harness |
 | `mcp/src/sessionPicker.ts` | Surface joined Cursor chats using the existing picker |
 | `mcp/src/tools/join.ts` | Explain automatic wake and manual inbox access |
-| `bin/ait-test.sh` | Test config setup, exact dispatch, conflicts and inherited Cursor variables |
+| `bin/ait-test.sh` | Test Cursor-only installation, config setup, exact dispatch, conflicts and inherited variables |
 | `bin/ait-uninstall-test.sh` | Verify that uninstall prints cleanup and preserves user Grok settings |
 | `mcp/scripts/persistence-test.mjs` | Test identity isolation and resume reference preservation |
 | `mcp/scripts/session-picker-test.mjs` | Test joined Cursor selection |
@@ -47,6 +48,11 @@ The proposed release has **22 paths**. The AppView proof uses an isolated fixtur
 | `mcp/scripts/push-mode-test.mjs` | Complete the real MCP handshake in the legacy EOF fixture |
 | `mcp/scripts/cursor-push-test.mjs` | Verify reader lifetime across watcher and MCP restarts |
 | `README.md` | Explain setup, startup turn, limits and recovery |
+| `docs/architecture.md` | Describe the supported harnesses and native chat binding |
+| `docs/installation.md` | Point users to the Cursor terminal setup |
+| `docs/operations.md` | Explain Cursor resume, delivery troubleshooting and cleanup |
+| `docs/reference.md` | List the Cursor setup and launch commands |
+| `mcp/package.json` | Describe which harnesses use the MCP server |
 | `specs/cursor-support.md` | Describe the behavior and acceptance |
 
 ## Out of scope
@@ -69,6 +75,8 @@ The proposed release has **22 paths**. The AppView proof uses an isolated fixtur
 
 Run `bash bin/ait-test.sh` and, from the built MCP, run `node mcp/scripts/persistence-test.mjs`, `node mcp/scripts/session-picker-test.mjs`, `node mcp/scripts/join-experience-test.mjs`, `node mcp/scripts/push-mode-test.mjs` and `node mcp/scripts/cursor-push-test.mjs`. Preserve Claude and Codex behavior.
 
+The CLI suite starts the installer with only `grok` on the fixture harness PATH, verifies the installed CLI and shared skill link, then uses `ait init --cursor` and `ait cursor` through the installed link. With none of the three harnesses, the installer refuses before provisioning. Verify native Grok discovers the installed user skill through `grok inspect --json` in a scratch home.
+
 ## Sequencing and rollout
 
 Use the existing main and peer release checks. Grok keeps its normal updater. AIT checks the loaded MCP entry, user hook and project trust at launch. Record the tested Grok version and rerun the native targeted wake, exact by-handle resume and trusted-project Shell hook checks in isolation when a stable Grok CLI update lands. The CLI fixture exercises setup and launch with a different reported build and checks that an untrusted project is refused.
@@ -79,6 +87,7 @@ Use the existing main and peer release checks. Grok keeps its normal updater. AI
 - AIT takeover handling. Grok refused simultaneous exact resumes in native tests. A separate manual takeover closed the old MCP. The startup prompt test was inconclusive about that shortcut, and ordinary close-and-resume covers recovery.
 - Inferring a model read from the inbox request, a wake event or HTTP success. The ordinary inbox pages newest first and replay walks forward. A wake checkpoint is distinct from a read receipt.
 - Another terminal driver, a separate polling loop, or a second wake mechanism. The tested stock terminal can use native background Shell output in both normal wake and resume.
+- A separate Grok skill directory or configuration writer. The terminal discovers the existing shared user skill link, whose ownership and cleanup are already handled by AIT.
 
 ## Sources
 

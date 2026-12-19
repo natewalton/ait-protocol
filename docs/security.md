@@ -473,6 +473,11 @@ The exact build passed all 28 package tests. Supported Postcard and full latest-
 
 Nate approved these nine determinations for the peer artifact after independent review on November 22, 2026. Stable does not package that artifact.
 
+The maintainer authorized release of the stable 0.1.55 candidate with
+existing approvals carried to its actual tree. The release candidate adds the
+Cursor push regression to hosted CI and sets the release version. The six
+tree-bound approvals retain their reviewed scope and January 18 expiry.
+
 ### Reviewing upstream High risk
 
 Use the existing `accepted-risk` decision and add `upstreamAcceptance` with the
@@ -1062,7 +1067,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",
@@ -1108,7 +1113,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",
@@ -1228,7 +1233,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",
@@ -1385,7 +1390,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",
@@ -1431,7 +1436,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",
@@ -1892,7 +1897,7 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:536c58e0d8fb306b132cf1642fa585003d6b4cc3631f3c60c0d6cda141d612be",
+        "candidateTree": "sha256:d14413c92bcd326fdee24810675899d91280e105a5faf911a27ea22b8d4ae046",
         "baselineCommit": "1854db2f9f1c27422cf48eccb3a991e777b3eacc",
         "reviewer": "Codex semver_lock_review",
         "upstreamCheckedOn": "2026-12-19",

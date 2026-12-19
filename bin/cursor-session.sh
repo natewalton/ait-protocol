@@ -3,19 +3,11 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
-grok_command="$(command -v grok)" || { echo "error: install Grok Build 2.0.25" >&2; exit 1; }
+grok_command="$(command -v grok)" || { echo "error: install the Grok Build CLI" >&2; exit 1; }
 grok_home="${GROK_HOME:-$HOME/.grok}"
 hook_path="$grok_home/hooks/ait-protocol.json"
 server_path="$repo/mcp/dist/server.js"
 mcp_env=(AIT_CURSOR_SESSION_ID AIT_CURSOR_PROJECT AIT_CURSOR_WAKE_FIFO PDS_URL APPVIEW_DID XDG_DATA_HOME)
-
-case "$("$grok_command" --version)" in
-  "grok 2.0.25"|"grok 2.0.25 "*) ;;
-  *)
-    echo "error: AIT Cursor support has been verified with Grok Build 2.0.25; install that version and retry" >&2
-    exit 1
-    ;;
-esac
 
 hook_command="$(printf '/bin/bash %q' "$repo/bin/cursor-identity-hook.sh")"
 hook_contents="$(node -e '
@@ -152,7 +144,7 @@ if [ "${AIT_CURSOR_PUSH:-}" != "off" ]; then
   fi
 fi
 if [ -n "$prompt" ]; then
-  "$grok_command" --no-auto-update --no-leader "${native_args[@]}" -- "$prompt"
+  "$grok_command" --no-leader "${native_args[@]}" -- "$prompt"
 else
-  "$grok_command" --no-auto-update --no-leader "${native_args[@]}"
+  "$grok_command" --no-leader "${native_args[@]}"
 fi

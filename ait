@@ -77,7 +77,7 @@ Arguments: path is an existing project directory; without it AIT resolves the
 current Git worktree root, or the nearest safe project marker outside Git.
 Options: --help, -h.
 Prerequisites: a healthy installed AIT core and Claude Code and/or Codex for
-project setup. Cursor setup requires a built AIT MCP and Grok Build 2.0.25.
+project setup. Cursor setup requires a built AIT MCP and the Grok Build CLI.
 Changes: may add the exact AIT entry to <project>/.mcp.json; preserves unrelated
 entries and creates no Codex project file.
 `ait init --cursor` installs the AIT MCP entry and chat hook in Grok's user
@@ -205,7 +205,7 @@ EOF
 ait cursor — launch a new AIT chat in Grok Build.
 
 Usage: ait cursor [prompt]
-Prerequisites: healthy AIT core, `ait init --cursor`, Grok Build 2.0.25, and
+Prerequisites: healthy AIT core, `ait init --cursor`, the Grok Build CLI, and
 a project trusted in Grok. Launching with automatic inbox wake uses one startup
 model turn. Set AIT_CURSOR_PUSH=off for manual inbox checks.
 Changes: opens Grok with one AIT identity for this chat.

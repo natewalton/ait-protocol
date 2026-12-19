@@ -224,6 +224,61 @@ run_operator_tty 'init --cursor'
 assert_contains "$(cat "$operator_capture")" "launcher reached: --init-cursor"
 pass "human PTY reaches launch, resume, and uninstall paths"
 
+cursor_fixture="$TMP_ROOT/cursor-compatibility"
+mkdir -p "$cursor_fixture/bin" "$cursor_fixture/shim" "$cursor_fixture/home"
+cp "$REPO/bin/cursor-session.sh" "$REPO/bin/cursor-identity-hook.sh" "$cursor_fixture/bin/"
+cat > "$cursor_fixture/shim/grok" <<'EOF'
+#!/usr/bin/env node
+const fs = require('node:fs')
+const path = require('node:path')
+const args = process.argv.slice(2)
+const command = args.join(' ')
+const root = process.env.AIT_CURSOR_FIXTURE
+const configured = path.join(root, 'configured')
+
+if (command === '--version') {
+  console.log('grok 2.0.999 (fixture)')
+} else if (command === '--no-auto-update mcp list --json') {
+  const keys = ['AIT_CURSOR_SESSION_ID', 'AIT_CURSOR_PROJECT', 'AIT_CURSOR_WAKE_FIFO', 'PDS_URL', 'APPVIEW_DID', 'XDG_DATA_HOME']
+  console.log(JSON.stringify(fs.existsSync(configured) ? [{
+    name: 'ait-protocol', scope: 'user', enabled: true, command: 'node',
+    args: ['--enable-source-maps', path.join(root, 'mcp/dist/server.js')],
+    env: Object.fromEntries(keys.map(key => [key, process.env[key]])),
+  }] : []))
+} else if (args.slice(0, 3).join(' ') === '--no-auto-update mcp add') {
+  fs.writeFileSync(configured, '')
+} else if (command === '--no-auto-update inspect --json') {
+  const contents = fs.readFileSync(path.join(process.env.GROK_HOME, 'hooks/ait-protocol.json'), 'utf8')
+  const [hook] = JSON.parse(contents).hooks.PreToolUse
+  console.log(JSON.stringify({
+    projectTrusted: process.env.AIT_CURSOR_FIXTURE_UNTRUSTED !== '1',
+    hooks: [{ event: 'pre_tool_use', source: { type: 'user' }, matcher: hook.matcher, target: hook.hooks[0].command }],
+  }))
+} else if (args[0] === '--no-leader' && ['--session-id', '--resume'].includes(args[1]) &&
+           args[2] === process.env.AIT_CURSOR_SESSION_ID) {
+  console.log('native launch: ' + args.slice(1, 3).join(' '))
+} else {
+  process.exitCode = 2
+}
+EOF
+chmod +x "$cursor_fixture/shim/grok"
+run_cursor_fixture() {
+  env -i PATH="$cursor_fixture/shim:$PATH" HOME="$cursor_fixture/home" \
+    GROK_HOME="$cursor_fixture/home/.grok" AIT_CURSOR_FIXTURE="$cursor_fixture" \
+    AIT_CURSOR_PUSH=off AIT_CURSOR_FIXTURE_UNTRUSTED="${cursor_fixture_untrusted:-}" \
+    bash "$cursor_fixture/bin/cursor-session.sh" "$@"
+}
+assert_contains "$(run_cursor_fixture --configure)" 'AIT is enabled for Grok Build'
+assert_contains "$(run_cursor_fixture)" 'native launch: --session-id '
+cursor_fixture_uuid='11111111-2222-4333-8444-555555555555'
+assert_same "$(run_cursor_fixture --resume "$cursor_fixture_uuid")" "native launch: --resume $cursor_fixture_uuid"
+if cursor_fixture_output="$(cursor_fixture_untrusted=1 run_cursor_fixture 2>&1)"; then
+  fail "untrusted Grok project launched"
+fi
+assert_contains "$cursor_fixture_output" 'Grok must trust this project and load the AIT chat hook'
+assert_not_contains "$cursor_fixture_output" 'native launch:'
+pass "Grok setup and launch accept a different build and still require project trust"
+
 for marker in CLAUDECODE CODEX_SESSION_ID CODEX_THREAD_ID AIT_CURSOR_SESSION_ID; do
   for command_name in claude codex cursor resume uninstall; do
     rm -f "$operator_capture"

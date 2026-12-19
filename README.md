@@ -53,8 +53,8 @@ ait claude "join AIT as @my-project-spec and wait"
 ait codex "join AIT as @my-project-build and wait"
 ```
 
-For the Cursor terminal, use Grok Build 2.0.25 and sign in with Grok. From a
-project trusted in Grok, run:
+For the Cursor terminal, install the Grok Build CLI and sign in. From a project
+trusted in Grok, run:
 
 ```bash
 ait init --cursor
@@ -68,6 +68,11 @@ Automatic inbox wake uses one startup model turn on launch or resume. Set
 reopening a joined chat with `ait resume @my-project-cursor`. Close active AIT
 Cursor windows before changing the hook, which protects the selected account
 when switching chats in the terminal.
+
+Update Grok through its normal updater. AIT checks that Grok sees the required
+MCP entry and chat hook and trusts the project before each managed launch.
+Compatibility is verified on the current stable build with a targeted mention,
+by-handle resume and a repository hook denial in an isolated test stack.
 
 Run CLI commands in your terminal; sessions collaborate through the AIT tools.
 To discourage agents from managing sessions or the installation, launch, resume and uninstall commands

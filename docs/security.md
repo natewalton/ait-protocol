@@ -158,10 +158,10 @@ These decisions do not claim fixes or authorize unsupported dependency changes.
 
 ### PDS telemetry decision (2026-11-19)
 
-The two telemetry findings are **non-applicable to the reviewed PDS graph**:
-Glob GHSA-3g3m-2fjr-6pw4 and Minimatch GHSA-g3hv-75wg-m249. They remain
-scanner findings, not patched packages. The active decisions are in the single
-policy register below, expire December 10, and require a current source check.
+The original review found Glob GHSA-3g3m-2fjr-6pw4 and Minimatch
+GHSA-g3hv-75wg-m249 **non-applicable to the reviewed PDS graph**. They remain
+scanner findings. The policy register includes subsequent telemetry decisions,
+and the December 19 stable review records the new term.
 
 The sole declared chain is PDS telemetry → GCP detector → gcp-metadata 8.1.4
 → Gaxios 7.1.3 → Rimraf 5.0.10 → Glob 10.5.0 → Minimatch 9.0.9. Gaxios's
@@ -177,12 +177,9 @@ trees against the reviewed artifact. Changed runtime source, added runtime
 files and a new declared parent each fail a negative control. No vulnerability
 reproduction, runtime workaround, override or new gate mechanism is added.
 
-Fresh registry review found no supported update that removes this chain:
-latest PDS 0.5.61 still uses telemetry 0.5.0; the latest GCP detector still
-requires gcp-metadata ^8, whose newest 8.1.4 pins Gaxios 7.1.3 exactly.
-Newer Gaxios releases remove Rimraf but cannot replace that exact pin.
-Recheck upstream at the next release attempt, before renewal, and November 26
-if still waiting. This is a manual review, with no scheduled monitoring.
+In the original registry review, PDS 0.5.61 still used telemetry 0.5.0.
+The compatible GCP detector resolved gcp-metadata 8.1.4, which pins
+Gaxios 7.1.3 exactly. Recheck upstream at each release attempt and before renewal.
 
 ### Issue #75 source assessment (2026-11-17, historical)
 
@@ -359,6 +356,22 @@ regressions. Cursor uses the existing stdio tools and local PDS API. Its wake
 listener reuses the loopback notification callback and does not invoke the
 affected Zod or mail parsers. The MCP response-side availability risk remains.
 The mail checks continue to exclude operator-configured and moderation SMTP.
+
+The same December 19 review renewed five non-applicability decisions for
+Kysely, Glob and Minimatch through the same January 18 expiry. The registered
+advisory revisions, severities and statuses match, and none of their CVEs appears
+in the December 18 CISA KEV catalog. The database regression verified the actual
+PLC PostgreSQL adapter and PDS SQLite adapter. The Kysely advisory affects the
+MySQL dialect. The published PLC server remains 0.0.1 and constrains Kysely to
+`^0.23.4`, whose newest version is 0.23.5. The fix is 0.28.14.
+
+The runtime source and dependency-parent checks confirmed that the installed
+Gaxios still leaves Rimraf, Glob and Minimatch unused. A clean resolution of
+PDS 0.5.64, the latest PDS release that supports AIT's Node 22.19 floor,
+retained the chain and the same affected Glob 10.5.0 and Minimatch 9.0.9.
+PDS 0.7.2 removes the chain in a clean resolution, with a new Node requirement
+of `^22.22.3 || ^24.11.1 || >=25.1.0`. Evaluate that upgrade separately when
+changing the supported Node versions.
 
 ## Maintained policy
 
@@ -641,8 +654,8 @@ source commit, source-lock digest and exact crate path/version.
       "reviewedSeverity": "high",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-10",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-19",
+      "expiresOn": "2027-01-18",
       "reason": "The actual bundled PLC compiler/constructor is PostgreSQL and the actual PDS constructor is SQLite. Candidate-bound dialect/literal regressions verify those paths; this advisory requires MySQL string-literal escaping. A newly introduced vulnerable dialect invalidates this decision.",
       "exposures": [
         "local-and-approved-peer"
@@ -1698,8 +1711,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-11-30T15:53:23Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-02",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-19",
+      "expiresOn": "2027-01-18",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed. Re-reviewed on December 2, 2026 after the advisory's November 30 revision; the Gaxios runtime still never loads Rimraf, Glob or Minimatch. Nate approved this decision on December 2, 2026.",
       "exposures": [
         "local-and-approved-peer"
@@ -1734,8 +1747,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-12-04T21:47:58Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-06",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-19",
+      "expiresOn": "2027-01-18",
       "reason": "Published December 4, 2026: an absolute ignore pattern is bypassed when the root or cwd path contains braces. The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch, so no ignore pattern is ever evaluated. The required source-and-parent verification binds that review to the exact published code and dependency paths, and it passed on the 0.1.54 candidates on December 6, 2026. The package remains vulnerable; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 6, 2026.",
       "exposures": [
         "local-and-approved-peer"
@@ -1770,8 +1783,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-11-04T16:50:04Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-19",
+      "expiresOn": "2027-01-18",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed.",
       "exposures": [
         "local-and-approved-peer"
@@ -1806,8 +1819,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-12-01T18:06:48Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-02",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-19",
+      "expiresOn": "2027-01-18",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code never loads or calls Rimraf, Glob or Minimatch, so minimatch.escape() is never reached. The fixed release is Minimatch 11.0.8, outside Rimraf 5's declared range; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 2, 2026.",
       "exposures": [
         "local-and-approved-peer"

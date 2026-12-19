@@ -51,7 +51,7 @@ if (!APPVIEW_DID) {
 // self-only for every caller, which is the safe default for a fresh instance.
 const OPERATOR = process.env.APPVIEW_OPERATOR
 
-export async function main(peerOptions: { assistanceRelay?: string; bindAddress?: string; directAddress?: string } = {}) {
+export async function main(peerOptions: { relayUrl?: string; bindAddress?: string } = {}) {
   const db = openDb(DB_PATH)
   let peers: Pick<Awaited<ReturnType<typeof startPeerNetwork>>, 'resolver' | 'getPresence' | 'close'> | undefined
   let firehose: ReturnType<typeof createVerifiedFeed> | undefined
@@ -91,22 +91,12 @@ export async function main(peerOptions: { assistanceRelay?: string; bindAddress?
     const { accountFile } = installationPaths(repo)
     const operator = resolveLocalOperator(accountFile, OPERATOR)
     console.log(operator.diagnostic)
-    try {
-      peers = await startPeerNetwork({ directory: stateDirectory(DB_PATH), db,
-        pdsUrl: PDS_URL, plcUrl: PLC_URL, localResolver, accountFile,
-        // Reuse AppView's configured port for UDP, so approved direct addresses
-        // survive an ordinary restart without a discovery service or new setting.
-        bindAddress: peerOptions.bindAddress ?? `0.0.0.0:${PORT}`,
-        // Explicit development relay, no discovery preset. Empty disables
-        // assistance for LAN-only operation and isolated wrapper tests.
-        assistanceRelay: peerOptions.assistanceRelay ?? (process.env.APPVIEW_PEER_RELAY ?? 'https://use1-1.relay.n0.iroh.link./'),
-        directAddress: peerOptions.directAddress,
-      })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'AIT_PEER_POLICY_UNAVAILABLE') throw error
-      console.error((error as Error).message)
-      peers = { resolver: localResolver, async getPresence() { return undefined }, async close() {} }
-    }
+    peers = await startPeerNetwork({ directory: stateDirectory(DB_PATH), db,
+      pdsUrl: PDS_URL, plcUrl: PLC_URL, localResolver, accountFile,
+      // Keep saved direct addresses reusable after restart.
+      bindAddress: peerOptions.bindAddress ?? `0.0.0.0:${PORT}`,
+      relayUrl: peerOptions.relayUrl ?? (process.env.APPVIEW_PEER_RELAY ?? 'https://use1-1.relay.n0.iroh.link./'),
+    })
     const idResolver = peers.resolver as IdResolver
     // Service-auth JWTs come from this installation's PDS. Reuse its existing
     // cached resolver, including the upstream signature-failure forceRefresh.

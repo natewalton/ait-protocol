@@ -27,7 +27,7 @@ Commands:
   start             Start the shared AIT services and verify health.
   stop              Stop the shared AIT services.
   status            Show read-only service and harness status.
-  link [invitation] Link another computer; application traffic stays direct.
+  link [invitation] Link another computer using Iroh.
   unlink <key>      Revoke an approved computer's access.
   claude [args...]  Launch a Claude Code AIT session in the current directory.
   codex [args...]   Launch a Codex AIT session in the current directory.
@@ -70,13 +70,13 @@ command_help() {
   case "$1" in
     link|unlink)
       cat <<'EOF'
-ait link / ait unlink — approve or revoke a private direct peer.
+ait link / ait unlink — approve or revoke a private peer.
 
 Usage: ait link [invitation]
        ait unlink <full-machine-key>
-Prerequisites: prepared AIT services, a human terminal, and a direct network
-path. Connection assistance uses the configured relay; application traffic
-never does. No domain, VPN or public discovery is required.
+Prerequisites: prepared AIT services, a human terminal, and a route to the peer.
+Iroh uses direct connections when available and can carry encrypted traffic
+through the configured relay. No domain, VPN or public discovery is required.
 Changes: link without an invitation lists peers and prints a ten-minute,
 one-use invitation. Send it privately. The recipient runs ait link followed
 by that invitation and confirms the displayed machine/key and sharing scope.
@@ -86,10 +86,9 @@ its first redeemer; another ait link replaces the outstanding invitation.
 Unlink revokes new access and closes active streams. Received data remains.
 Pairing normally reports approved:true plus a current connection snapshot.
 Concurrent Unlink is reflected as approved:false and Unlinked.
-Normal status: Linked (approved direct DATA connection open now),
+Normal status: Linked (approved data connection open now),
 Unavailable (none currently open), or Unlinked.
 Recovery: inspect ait status; rerun ait update if preparation is incomplete.
-No application-payload relay fallback occurs if a direct path is unavailable.
 Exit behavior: 0 approval saved/invitation created/confirmation declined,
 1 failed/refused, 2 invalid arguments, 130 interrupted. Saved approval does not
 guarantee a current DATA connection; inspect ait status.

@@ -140,7 +140,7 @@ async function fixture(t, { held = true, occupiedPort = false, operator = 'termi
   } else port = await availablePort()
   state.url = `http://127.0.0.1:${port}`
   const entry = `import {main} from ${JSON.stringify(pathToFileURL(path.join(repo, 'appview/dist/server.js')).href)};
-main({assistanceRelay:'',bindAddress:'127.0.0.1:0'}).catch(error=>{console.error('FIXTURE_MAIN_REJECTED',error.code,error.message);process.exitCode=7});`
+main({relayUrl:'',bindAddress:'127.0.0.1:0'}).catch(error=>{console.error('FIXTURE_MAIN_REJECTED',error.code,error.message);process.exitCode=7});`
   const env = { ...process.env, HOME: path.join(root, 'home'), XDG_DATA_HOME: path.join(root, 'xdg'),
     AIT_LOG_DIR: path.join(root, 'logs'), APPVIEW_OPERATOR: operator, APPVIEW_DID: APPVIEW,
     APPVIEW_PORT: String(port), APPVIEW_DB_PATH: dbPath, APPVIEW_PDS_URL: state.pdsUrl,

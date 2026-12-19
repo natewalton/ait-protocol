@@ -542,6 +542,16 @@ source commit, source-lock digest and exact crate path/version.
   ],
   "nativeArtifacts": [
     {
+      "package": "@number0/iroh-darwin-arm64",
+      "version": "1.2.0",
+      "url": "https://registry.npmjs.org/@number0/iroh-darwin-arm64/-/iroh-darwin-arm64-1.2.0.tgz",
+      "digest": "sha256:62f512a7fb72851290268a420ab6d0e28705ca435fdb11a04a43062eb6b27644",
+      "sourceCommit": "66a8d619a4d791d458d582f312df6e0ab42bc541",
+      "sourceRepo": "https://github.com/n0-computer/iroh-ffi",
+      "lockDigest": "sha256:a0afd6934b8597944f496c83e1381bb64e35b951593eb5ec883eef42668f8b79",
+      "target": "aarch64-apple-darwin"
+    },
+    {
       "package": "@natewalton/iroh-direct",
       "version": "0.1.0-experimental.1",
       "url": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-direct-v0.1.0-experimental.1/natewalton-iroh-direct-0.1.0-experimental.1.tgz",

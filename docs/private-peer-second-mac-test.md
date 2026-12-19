@@ -20,6 +20,10 @@ Peer.8 adds Node.js 26 support. Peer.7 keeps peer history syncing past legacy po
 text limit, including after account reactivation. Update both Macs before
 testing cross-Mac replies and mentions.
 
+These recipes install peer.12 and describe its direct-only behavior. For the
+development branch's move to upstream Iroh with encrypted relay fallback, see
+[the transport spec](../specs/standard-iroh-transport.md).
+
 ## What this test changes
 
 Both Macs use the published experimental `@natewalton/iroh-direct` package.

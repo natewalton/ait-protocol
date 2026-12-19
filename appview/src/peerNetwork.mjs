@@ -9,7 +9,7 @@ import { once } from 'node:events'
 import { finished } from 'node:stream/promises'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { Endpoint, EndpointTicket, RelayMode, presetMinimal } from '@natewalton/iroh-direct'
+import { Endpoint, EndpointAddr, EndpointTicket, RelayMode, presetMinimal } from '@number0/iroh'
 import { IdResolver } from '@atproto/identity'
 import { base32 } from 'multiformats/bases/base32'
 import { loadState } from './peerState.mjs'
@@ -29,11 +29,6 @@ export function parseInvitation(text) {
   const address = EndpointTicket.fromString(value.ticket).endpointAddr()
   assert(address.directAddresses().length || address.relayUrl(), 'invitation has no connection address')
   return { ...value, address }
-}
-function checkDirect(connection, expected) {
-  assert.equal(connection.remoteId().toString(), expected, 'wrong machine key')
-  // Machine authentication is separate from payload readiness. The confirmed
-  // native endpoint policy enforces payload eligibility on every transmission.
 }
 async function readJson(stream) {
   const chunks = []; let size = 0
@@ -69,11 +64,8 @@ async function bridge(socket, stream) {
 
 // AppView owns one machine endpoint and its private local command socket.
 export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localResolver, accountFile,
-  bindAddress = '0.0.0.0:0', name = os.hostname(), assistanceRelay, directAddress }) {
+  bindAddress = '0.0.0.0:0', name = os.hostname(), relayUrl }) {
   const builder = Endpoint.builder(); presetMinimal(builder)
-  const policyError = Object.assign(Error('Private peer networking unavailable: this Iroh build cannot confirm direct-only application data.'), { code: 'AIT_PEER_POLICY_UNAVAILABLE' })
-  if (typeof builder.directApplicationDataOnly !== 'function') throw policyError
-  try { builder.directApplicationDataOnly() } catch { throw policyError }
   const machine = loadState(directory), sources = new Map(), connections = new Set(), sockets = new Set(), tasks = new Set()
   const controlPath = path.join(directory, 'control.sock')
   if (fs.existsSync(controlPath)) {
@@ -90,15 +82,12 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
   }
   let stopping = false
   builder.secretKey([...Buffer.from(machine.state.secret, 'hex')]); builder.alpns([CONTROL, DATA])
-  builder.bindAddr(bindAddress); builder.relayMode(assistanceRelay ? RelayMode.customFromUrls([]) : RelayMode.disabled())
+  builder.bindAddr(bindAddress)
+  // Keep discovery private. Iroh can use this relay until a direct path is available.
+  const relayMode = relayUrl ? RelayMode.customFromUrls([relayUrl]) : RelayMode.disabled()
+  builder.relayMode(relayMode)
+  const [configuredRelay] = relayMode.relayMap().urls()
   const endpoint = await builder.bind()
-  try {
-    try {
-      if (endpoint.directApplicationDataOnly?.() !== true) throw policyError
-    } catch { throw policyError }
-    if (assistanceRelay) await endpoint.insertRelay({ url: assistanceRelay })
-    if (directAddress) await endpoint.addExternalAddr(directAddress)
-  } catch (error) { await endpoint.close(); throw error }
   let front, control, acceptTask, closing
   const closeListener = server => server?.listening
     ? new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
@@ -131,28 +120,13 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
     })()
   }
   try {
-  const hasPayloadPath = connection => !connection.closeReason() &&
-    connection.paths().some(p => p.applicationDataAllowed)
-  async function waitDirect(connection, signal) {
-    signal?.throwIfAborted()
-    if (hasPayloadPath(connection)) return
-    let watcher, aborted
-    try {
-      await new Promise((resolve, reject) => {
-        aborted = () => reject(signal.reason)
-        signal?.addEventListener('abort', aborted, { once: true })
-        watcher = connection.watchPaths((...args) => {
-          if (args.find(Array.isArray)?.some(p => p.applicationDataAllowed)) resolve()
-        })
-        connection.closed().then(reason => reject(Error(reason)))
-        if (hasPayloadPath(connection)) resolve()
-        if (signal?.aborted) aborted()
-      })
-    } finally { signal?.removeEventListener('abort', aborted); await watcher?.stop() }
-  }
-  const allowAddress = address => {
-    assert(!address.relayUrl() || assistanceRelay === address.relayUrl(), 'unconfigured assistance relay')
-    assert(address.directAddresses().length || address.relayUrl(), 'no connection addresses')
+  const peerAddress = address => {
+    const relay = address.relayUrl()
+    assert(!relay || relay === configuredRelay, 'unconfigured peer relay')
+    const direct = address.directAddresses()
+    assert(direct.length || relay, 'no connection addresses')
+    // A saved ticket minted before the relay registered may only have UDP addresses.
+    return !relay && configuredRelay ? new EndpointAddr(address.id(), configuredRelay, direct) : address
   }
   const track = task => { tasks.add(task); task.then(() => tasks.delete(task), error => { tasks.delete(task); if (!stopping) console.error('private peer:', error.message) }); return task }
   const socket = value => { sockets.add(value); value.on('error', () => {}); value.once('close', () => sockets.delete(value)); return value }
@@ -160,7 +134,7 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
   const peerStatus = id => ({
     id, name: machine.state.peers[id]?.name,
     state: !machine.state.peers[id] ? 'Unlinked' : [...connections].some(c =>
-      c.remoteId().toString() === id && Buffer.from(c.alpn()).equals(Buffer.from(DATA)) && hasPayloadPath(c))
+      c.remoteId().toString() === id && Buffer.from(c.alpn()).equals(Buffer.from(DATA)) && c.closeReason() === null)
       ? 'Linked' : 'Unavailable',
     indexing: sources.get(id)?.client?.getStatus() ?? null,
     ...(sources.get(id)?.error ? { error: sources.get(id).error } : {}),
@@ -172,14 +146,19 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
       const source = sources.get(id)
       if (!machine.state.peers[id] || !source) return
       const { state } = peerStatus(id)
-      if (source.lastState !== state) console.log(`Private peer ${id}: ${state}${state === 'Unavailable' ? ': no direct application connection; no relay fallback.' : ': direct application path available.'}`)
+      if (source.lastState !== state) console.log(`Private peer ${id}: ${state}${state === 'Unavailable' ? ': no active data connection.' : ': data connection open.'}`)
       source.lastState = state
     }
     changed()
-    const watcher = connection.watchPaths((error) => { if (!error) changed() })
-    track(connection.closed().then(async () => { changed(); await watcher.stop() }))
+    track(connection.closed().then(() => { connections.delete(connection); changed() }))
   }
-  const ownInfo = () => ({ ticket: EndpointTicket.fromAddr(endpoint.addr()).toString(), ca: machine.ca, name })
+  const ownInfo = () => {
+    const address = endpoint.addr()
+    // A newly bound endpoint may not have finished registering with the relay.
+    // Publish the configured address so its tickets can still be used over it.
+    const ticketAddress = new EndpointAddr(address.id(), address.relayUrl() ?? configuredRelay, address.directAddresses())
+    return { ticket: EndpointTicket.fromAddr(ticketAddress).toString(), ca: machine.ca, name }
+  }
   const hosted = did => {
     if (!fs.existsSync(accountFile)) return false
     const accounts = new Database(accountFile, { readonly: true, fileMustExist: true })
@@ -289,18 +268,19 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
     const peer = machine.state.peers[id], source = { controller: new AbortController() }
     sources.set(id, source)
     try {
-    const address = EndpointTicket.fromString(peer.ticket).endpointAddr()
-    assert.equal(address.id().toString(), id); allowAddress(address)
+    const address = peerAddress(EndpointTicket.fromString(peer.ticket).endpointAddr())
+    assert.equal(address.id().toString(), id)
     const entry = source.entry = net.createServer({ allowHalfOpen: true, pauseOnConnect: true }, value => track((async () => {
       socket(value); let connection
-      const disconnected = new AbortController()
-      const cancel = () => { disconnected.abort(Error('local peer request closed')); connection?.close(0n, []) }
+      const cancel = () => connection?.close(0n, [])
       value.once('close', cancel)
       try {
         assert(machine.state.peers[id], 'Unlinked')
-        connection = await endpoint.connect(address, DATA); rememberConnection(connection); checkDirect(connection, id)
-        await waitDirect(connection, disconnected.signal)
+        connection = await endpoint.connect(address, DATA)
+        assert.equal(connection.remoteId().toString(), id, 'wrong machine key')
+        assert(!value.destroyed, 'local peer request closed')
         assert(machine.state.peers[id], 'Unlinked')
+        rememberConnection(connection)
         await bridge(value, await connection.openBi()); connection.close(0n, []); await connection.closed()
       } catch (error) { connection?.close(1n, []); value.destroy(); throw error }
       finally { value.off('close', cancel); if (connection) connections.delete(connection); value.destroy() }
@@ -338,7 +318,7 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
         let connection, value
         try {
           connection = await (await incoming.accept()).connect(); rememberConnection(connection)
-          const id = connection.remoteId().toString(); checkDirect(connection, id)
+          const id = connection.remoteId().toString()
           if (Buffer.from(connection.alpn()).equals(Buffer.from(CONTROL))) {
             const stream = await connection.acceptBi(), request = await readJson(stream)
             const invite = machine.state.invitation
@@ -369,7 +349,7 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
     assert(peer && typeof peer.ca === 'string' && peer.ca.length < 8192 && peer.ca.includes('BEGIN CERTIFICATE'))
     assert(typeof peer.name === 'string' && /^[\x20-\x7e]{1,80}$/.test(peer.name), 'invalid machine name')
     const address = EndpointTicket.fromString(peer.ticket).endpointAddr()
-    assert.equal(address.id().toString(), expectedId); allowAddress(address)
+    assert.equal(address.id().toString(), expectedId); peerAddress(address)
   }
   async function command(op, body = {}, signal) {
     if (op === 'status') return { id: machine.id, peers: Object.keys(machine.state.peers).map(peerStatus) }
@@ -382,21 +362,21 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
     assert.equal(op, 'link', 'unknown peer command')
     const invite = parseInvitation(body.invitation), id = invite.address.id().toString()
     assert.notEqual(id, machine.id, 'cannot link this machine to itself')
-    allowAddress(invite.address)
+    const address = peerAddress(invite.address)
     let connection
     const attempt = new AbortController()
-    const cancelled = () => attempt.abort(Error('Link cancelled; no relay fallback.'))
+    const cancelled = () => attempt.abort(Error('Link cancelled'))
     signal?.addEventListener('abort', cancelled, { once: true })
-    const timeout = setTimeout(() => attempt.abort(Error('Unavailable: could not establish a direct connection; no relay fallback.')), 30000)
+    const timeout = setTimeout(() => attempt.abort(Error('Unavailable: could not connect to the peer within 30 seconds')), 30000)
     const operation = (async () => {
-      connection = await endpoint.connect(invite.address, CONTROL)
+      connection = await endpoint.connect(address, CONTROL)
       // Native connect may outlive the caller; never start pairing afterward.
       if (attempt.signal.aborted) {
         connection.close(0n, [])
         throw attempt.signal.reason
       }
-      rememberConnection(connection); checkDirect(connection, id)
-      await waitDirect(connection, attempt.signal)
+      assert.equal(connection.remoteId().toString(), id, 'wrong machine key')
+      rememberConnection(connection)
       const stream = await connection.openBi(); await writeJson(stream, { op: 'pair', secret: invite.secret, peer: ownInfo() })
       const response = await readJson(stream); validatePeer(response.peer, id)
       attempt.signal.throwIfAborted()
@@ -425,7 +405,6 @@ export async function startPeerNetwork({ directory, db, pdsUrl, plcUrl, localRes
     } finally {
       clearTimeout(timeout); signal?.removeEventListener('abort', cancelled)
       attempt.signal.removeEventListener('abort', abort)
-      connection?.close(0n, [])
       if (connection) { connection.close(0n, []); connections.delete(connection) }
     }
   }

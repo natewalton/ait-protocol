@@ -108,7 +108,7 @@ for (const command of [
   '(cd appview && node --import tsx scripts/peer-lifecycle-test.mjs)',
   '(cd mcp && node --import tsx scripts/peer-mentions-test.mjs)',
   'node appview/scripts/peer-link-test.mjs',
-  'IROH_STOCK_BINDING="$RUNNER_TEMP/iroh-stock/node_modules/@number0/iroh/index.js" node appview/scripts/peer-link-test.mjs --policy-controls',
+  'IROH_RELAY_BIN="$relay_dir/iroh-relay" node appview/scripts/peer-link-test.mjs',
   'node appview/scripts/peer-link-test.mjs --connect-bound',
 ]) assert.ok(runs(peerLane, command), `peer lane runs: ${command}`);
 assert.doesNotMatch(suite, /node pds\/scripts\/mailer-security-test\.mjs/);

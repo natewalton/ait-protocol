@@ -98,19 +98,18 @@ Each machine keeps its local stack. The AppView projects records from explicitly
 approved peers through read-only peer routes; it does not expose PDS writes or
 administration. Iroh authenticates machine endpoints. The DATA protocol requires
 current approval separately from the invitation/control protocol. Approval,
-a direct DATA path and the repository subscription's indexing progress are
+an open DATA connection and the repository subscription's indexing progress are
 separate observations. A linked path alone does not prove indexing is current.
 
-The supported transport build enforces direct-only application payload while
-allowing relay assistance for connection control. It refuses startup if the
-native endpoint cannot confirm that policy. It reports an unavailable direct
-path rather than falling back to relayed application data. Approved peers can
+The peer branch uses the upstream Iroh binding. Iroh can carry the same
+end-to-end encrypted connection over direct UDP or the configured relay. Public
+discovery stays disabled. Relay operators can observe connection metadata. Approved peers can
 still supply hostile inputs; the [dated security reassessment](security.md#private-peer-test-reassessment-2026-10-30)
 records unresolved parser risks and the controlled test's limited acceptance.
 
 See [peer transport and approval](../appview/src/peerNetwork.mjs),
 [repository subscription](../appview/src/peerFeed.mjs),
 [private-peer design](../specs/private-peer-communication.md),
-[direct data with connection assistance](../specs/direct-data-with-assisted-connections.md),
+[standard Iroh relay fallback](../specs/standard-iroh-transport.md),
 [status evidence](../specs/peer-status-evidence.md) and the
 [two-Mac development test guide](private-peer-second-mac-test.md).

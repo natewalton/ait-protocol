@@ -6,7 +6,6 @@ import path from 'node:path'
 import os from 'node:os'
 import http from 'node:http'
 import net from 'node:net'
-import dgram from 'node:dgram'
 import tls from 'node:tls'
 import { Duplex } from 'node:stream'
 import { once, EventEmitter } from 'node:events'
@@ -16,7 +15,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { parse } from 'dotenv'
 import { AtpAgent } from '@atproto/api'
-import { Endpoint, EndpointTicket, RelayMode, presetMinimal } from '@natewalton/iroh-direct'
+import { Endpoint, EndpointAddr, EndpointTicket, RelayMode, presetMinimal } from '@number0/iroh'
 import { prepareInstallation, needsPreparation, installationPaths } from '../dist/peerPrepare.mjs'
 import { localCommand } from '../dist/peerCli.mjs'
 
@@ -31,7 +30,7 @@ const { Database, PlcServer } = plcRequire('@did-plc/server')
 const { registerAitLexicons, localPdsFetch } = await import(pathToFileURL(path.join(repo, 'mcp/dist/atproto/aitClient.js')))
 const root = fs.mkdtempSync('/private/tmp/ait-link-'), instances = [], pgBin = '/opt/homebrew/opt/postgresql@17/bin'
 const pgData = path.join(root, 'postgres'), outcomes = []
-let postmasterPid, failure, relay, proxy, secondProxy, relayUrl, gateOpen = false
+let postmasterPid, failure, relay, relayUrl
 const hash = value => createHash('sha256').update(value).digest('hex')
 const report = check => { outcomes.push(check); console.log(`PASS ${check}`) }
 const within = async (promise, label, ms = 20000) => {
@@ -129,19 +128,23 @@ async function writeOldPost(s, target) {
 async function startAppview(s) {
   const env = { PATH: process.env.PATH, HOME: path.join(s.repo, 'home'), LOG_ENABLED: 'false',
     APPVIEW_PORT: String(s.appviewPort), APPVIEW_PDS_URL: s.url, APPVIEW_PDS_WS_URL: s.url.replace('http:', 'ws:'),
-    APPVIEW_PLC_URL: s.values.didPlcUrl, APPVIEW_PEER_RELAY: s.peerOptions?.assistanceRelay ?? '' }
+    APPVIEW_PLC_URL: s.values.didPlcUrl, APPVIEW_PEER_RELAY: relayUrl ?? '' }
   if (s.legacyOperator) env.APPVIEW_OPERATOR = 'terminal-observer.test'
   s.launchEnv = env
-  if (s.peerOptions) {
-    const profile = `(version 1)(allow default)(deny network*)(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))(allow network-outbound (remote tcp "localhost:*"))(allow network-outbound (remote udp "localhost:${s.proxyPort}"))(allow network-bind (local unix-socket (regex #"^${root}/")))(allow network-inbound (local unix-socket (regex #"^${root}/")))(allow network-outbound (remote unix-socket (regex #"^${root}/")))`
-    const serverFile = s.serverFile ?? path.join(repo,'appview/dist/server.js')
-    const setup = s.policyOff ? `import {createRequire} from 'node:module';createRequire(${JSON.stringify(serverFile)})('@natewalton/iroh-direct').EndpointBuilder.prototype.directApplicationDataOnly=function(){};` : ''
-    const { assistanceRelay, ...options } = s.peerOptions
-    const source = `${setup}const {main}=await import(${JSON.stringify(pathToFileURL(serverFile).href)}); await main(${JSON.stringify(options)})`
+  if (relayUrl) {
+    const profile = `(version 1)(allow default)(deny network*)(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))(allow network-outbound (remote tcp "localhost:*"))(allow network-bind (local unix-socket (regex #"^${root}/")))(allow network-inbound (local unix-socket (regex #"^${root}/")))(allow network-outbound (remote unix-socket (regex #"^${root}/")))`
+    const serverFile = path.join(repo, 'appview/dist/server.js')
+    const source = `import assert from 'node:assert/strict'; import {createSocket} from 'node:dgram';
+      const udp = createSocket('udp4');
+      try { await assert.rejects(new Promise((resolve, reject) => {
+        udp.bind(0, '127.0.0.1', () => udp.send('probe', udp.address().port, '127.0.0.1', error => error ? reject(error) : resolve()));
+      }), {code: 'EPERM'}); } finally { udp.close(); }
+      const {main} = await import(${JSON.stringify(pathToFileURL(serverFile).href)});
+      await main({bindAddress: '127.0.0.1:${s.appviewPort}'});`
     s.child = spawn('sandbox-exec', ['-p', profile, process.execPath, '--input-type=module', '-e', source], { cwd: path.join(s.repo, 'appview'), env, stdio: ['ignore', 'pipe', 'pipe'] })
   } else {
     // Exercise the real wrapper and the realpath direct-execution guard.
-    s.child = process.env.IROH_RELAY_BIN ? spawn('sandbox-exec', ['-f', path.join(repo,'appview/scripts/peer-loopback.sb'), '/bin/bash', path.join(s.repo, 'bin/run-appview.sh')], { cwd: s.repo, env, stdio: ['ignore', 'pipe', 'pipe'] }) : spawn('/bin/bash', [path.join(s.repo,'bin/run-appview.sh')], { cwd:s.repo,env,stdio:['ignore','pipe','pipe'] })
+    s.child = spawn('/bin/bash', [path.join(s.repo, 'bin/run-appview.sh')], { cwd: s.repo, env, stdio: ['ignore', 'pipe', 'pipe'] })
   }
   s.output = ''
   const capture = chunk => { s.output += chunk; fs.appendFileSync(path.join(s.repo, 'appview-output.log'), chunk) }
@@ -189,16 +192,26 @@ async function tool(s, name, args) {
   } finally { await client.close() }
 }
 
-async function publicLink(s, invitation = '', options = {}) {
-  const interrupt = options.interrupt ? 'expect -exact {Connecting directly…}\nsend -- "\\003"\n' : ''
-  const code = `set timeout 40\nspawn env -i PATH=$env(PATH) HOME=$env(FIXTURE_HOME) /bin/bash $env(FIXTURE_AIT) link $env(FIXTURE_INVITE)\n${invitation ? 'expect {\n  -exact {Link this computer? [y/N] } {send -- "yes\\r"}\n  eof {exit 91}\n  timeout {exit 90}\n}\n' : ''}${interrupt}expect eof\nset result [wait]\nexit [lindex $result 3]\n`
+async function exchangeMessages(a, b) {
+  const posted = await tool(a, 'post', { text: 'hello @bobby from an approved peer' })
+  const postUri = /URI: (\S+)/.exec(posted.content[0].text)[1]
+  await notification(b, postUri)
+  const replied = await tool(b, 'reply', { parent_uri: postUri, text: 'reply to @alice through local PDS getRecord' })
+  const replyUri = /URI: (\S+)/.exec(replied.content[0].text)[1]
+  await notification(a, replyUri)
+  const thread = await tool(a, 'getPostThread', { post_uri: postUri })
+  assert.match(thread.content[0].text, new RegExp(replyUri))
+  return { postUri, replyUri }
+}
+
+async function publicLink(s, invitation = '') {
+  const code = `set timeout 40\nspawn env -i PATH=$env(PATH) HOME=$env(FIXTURE_HOME) /bin/bash $env(FIXTURE_AIT) link $env(FIXTURE_INVITE)\n${invitation ? 'expect {\n  -exact {Link this computer? [y/N] } {send -- "yes\\r"}\n  eof {exit 91}\n  timeout {exit 90}\n}\n' : ''}expect eof\nset result [wait]\nexit [lindex $result 3]\n`
   const child = spawn('/usr/bin/expect', ['-c', code], { env: { PATH: process.env.PATH, FIXTURE_HOME: path.join(s.repo, 'home'), FIXTURE_AIT: path.join(s.repo, 'ait'), FIXTURE_INVITE: invitation }, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
-  child.stdout.on('data', c => { output += c; if (options.openDirect && output.includes('Connecting directly…')) gateOpen = true })
+  child.stdout.on('data', c => { output += c })
   child.stderr.on('data', c => { output += c })
   const [status] = await within(once(child, 'exit'), 'public ait link confirmation', 45000)
-  assert.equal(status, options.status ?? 0, output)
-  if (options.status) { assert.match(output, options.interrupt ? /Link cancelled/ : /Unavailable: could not establish a direct connection/); return }
+  assert.equal(status, 0, output)
   if (invitation) assert.match(output, /"approved":true/)
   else return /ait-link:[a-zA-Z0-9_-]+/.exec(output)[0]
 }
@@ -259,55 +272,10 @@ async function peerRequest(from, to, ticket, request, complete = false) {
   } finally { secure?.destroy(); connection?.close(0n, []); await endpoint.close() }
 }
 
-async function policyRefusals(local) {
-    if (!fs.existsSync(path.join(root,'lexicons'))) fs.symlinkSync(path.join(repo,'lexicons'),path.join(root,'lexicons'))
-    if (local) {
-      const exited=once(local.child,'exit');local.child.kill('SIGTERM');await within(exited,'normal peer server stop')
-    }
-    assert(process.env.IROH_STOCK_BINDING, 'explicit stock binding needed for refusal control')
-    for (const mode of ['stock', 'off']) {
-      const directory = path.join(root, `refusal-${mode}`)
-      fs.mkdirSync(directory, { recursive: true })
-      fs.writeFileSync(path.join(directory,'package.json'), JSON.stringify({type:'module'}))
-      fs.cpSync(path.join(repo,'appview/dist'),path.join(directory,'dist'),{recursive:true})
-      const modules = path.join(directory,'node_modules');fs.mkdirSync(modules)
-      for (const entry of fs.readdirSync(path.join(repo,'appview/node_modules'))) {
-        if (entry !== '@natewalton') fs.symlinkSync(path.join(repo,'appview/node_modules',entry),path.join(modules,entry))
-        else {
-          const scope=path.join(modules,entry);fs.mkdirSync(scope)
-          for (const name of fs.readdirSync(path.join(repo,'appview/node_modules',entry))) {
-            fs.symlinkSync(name==='iroh-direct' && mode==='stock' ? path.dirname(process.env.IROH_STOCK_BINDING) : path.join(repo,'appview/node_modules',entry,name),path.join(scope,name))
-          }
-        }
-      }
-      const script = `import assert from 'node:assert/strict';import fs from 'node:fs';import {createRequire} from 'node:module';const require=createRequire(${JSON.stringify(path.join(directory,'package.json'))});const binding=require('@natewalton/iroh-direct');if(${JSON.stringify(mode)}==='off') binding.EndpointBuilder.prototype.directApplicationDataOnly=function(){};const {startPeerNetwork}=await import(${JSON.stringify(pathToFileURL(path.join(directory,'dist/peerNetwork.mjs')).href)});await assert.rejects(startPeerNetwork({directory:${JSON.stringify(path.join(directory,'peers'))},bindAddress:'127.0.0.1:0'}),/cannot confirm direct-only application data/);assert(!fs.existsSync(${JSON.stringify(path.join(directory,'peers/control.sock'))}));assert(!process.getActiveResourcesInfo().some(x=>['UDPWrap','TCPServerWrap'].includes(x)));console.log('refused')`
-      const child = spawn('sandbox-exec', ['-f',path.join(repo,'appview/scripts/peer-loopback.sb'),process.execPath,'--input-type=module','-e',script], { env: { PATH: process.env.PATH, HOME: path.join(root,'refusal-home') }, stdio: ['ignore','pipe','pipe'] })
-      let output = '';child.stdout.on('data',c=>output+=c);child.stderr.on('data',c=>output+=c)
-      assert.equal((await within(once(child,'exit'),'native policy refusal'))[0],0,output)
-      assert.match(output,/refused/)
-      if (local) {
-        local.serverFile = path.join(directory,'dist/server.js')
-        local.policyOff = mode === 'off'
-        await startAppview(local)
-        assert.match(local.output,/cannot confirm direct-only application data/)
-        await assert.rejects(localCommand(local.control,'status'))
-        assert.match((await tool(local,'getProfile',{actor:local.account.did})).content[0].text,new RegExp(local.name))
-        assert.match((await tool(local,'getAuthorFeed',{actor:local.account.did})).content[0].text,/old alice history/)
-        assert(!(await tool(local,'getTimeline',{})).isError)
-        const localPost=await tool(local,'post',{text:`local-only post with ${mode} peer policy unavailable`})
-        assert.match(localPost.content[0].text,/URI: at:\/\//)
-        const exited=once(local.child,'exit');local.child.kill('SIGTERM');await within(exited,'local-only server stop')
-      }
-    }
-    report(local ? 'stock and policy-off refuse peer startup while real AppView serves authenticated local reads/writes' : 'stock binding and fork-policy-off both refuse before peer startup; constructed endpoints close')
-  }
-
-
-
-async function defaultAssistance(s) {
+async function defaultRelay(s) {
   const serverFile = path.join(repo, 'appview/dist/server.js')
   const hook = path.join(root, 'default-relay-hook.mjs')
-  const replacement = `import assert from 'node:assert/strict';export const stateDirectory=()=>'';export async function startPeerNetwork(options){assert.equal(options.assistanceRelay,'https://use1-1.relay.n0.iroh.link./');console.log('DEFAULT_ASSISTANCE_VERIFIED');process.exit(0)}`
+  const replacement = `import assert from 'node:assert/strict';export const stateDirectory=()=>'';export async function startPeerNetwork(options){assert.equal(options.relayUrl,'https://use1-1.relay.n0.iroh.link./');console.log('DEFAULT_RELAY_VERIFIED');process.exit(0)}`
   fs.writeFileSync(hook, `import {registerHooks} from 'node:module';registerHooks({resolve(specifier,context,next){if(specifier==='./peerNetwork.mjs'&&context.parentURL===${JSON.stringify(pathToFileURL(serverFile).href)})return {url:${JSON.stringify('data:text/javascript,' + encodeURIComponent(replacement))},shortCircuit:true};return next(specifier,context)}})`)
   const env = { ...s.launchEnv, APPVIEW_DB_PATH: path.join(root, 'default-relay.sqlite'), NODE_OPTIONS: `--import=${hook}` }
   delete env.APPVIEW_PEER_RELAY
@@ -315,8 +283,8 @@ async function defaultAssistance(s) {
   let output = ''
   child.stdout.on('data', c => output += c); child.stderr.on('data', c => output += c)
   assert.equal((await within(once(child,'exit'),'unset relay default'))[0], 0, output)
-  assert.match(output, /(?:^|\n)DEFAULT_ASSISTANCE_VERIFIED\r?\n/)
-  report('real launch wrapper selects explicit n0 assistance when relay env is unset; captured before network construction')
+  assert.match(output, /(?:^|\n)DEFAULT_RELAY_VERIFIED\r?\n/)
+  report('real launch wrapper selects configured n0 relay when relay env is unset; captured before network construction')
 }
 
 async function connectBound() {
@@ -327,7 +295,7 @@ async function connectBound() {
   const directory = path.join(root,'connect-bound')
   const network = await startPeerNetwork({ directory,db,pdsUrl:'http://127.0.0.1:9',plcUrl:'http://127.0.0.1:9',
     localResolver:new IdResolver({plcUrl:'http://127.0.0.1:9'}),accountFile:path.join(root,'no-account'),bindAddress:'127.0.0.1:0' })
-  const builder=Endpoint.builder();presetMinimal(builder);builder.directApplicationDataOnly()
+  const builder=Endpoint.builder();presetMinimal(builder)
   const alpn=[...Buffer.from('ait-link/1')];builder.alpns([alpn]);builder.bindAddr('127.0.0.1:0')
   const target=await builder.bind(), original=Endpoint.prototype.connect
   const invitation=`ait-link:${Buffer.from(JSON.stringify({version:1,ticket:EndpointTicket.fromAddr(target.addr()).toString(),name:'late native connect',secret:randomBytes(32).toString('hex'),expires:Date.now()+600000})).toString('base64url')}`
@@ -342,7 +310,7 @@ async function connectBound() {
         const abort=new AbortController(), start=performance.now()
         const command=network.command('link',{invitation},abort.signal)
         if(cancel) abort.abort()
-        await assert.rejects(within(command,'pending native connect bound',cancel?1000:35000),cancel?/Link cancelled/:/Unavailable: could not establish a direct connection/)
+        await assert.rejects(within(command,'pending native connect bound',cancel?1000:35000),cancel?/Link cancelled/:/Unavailable: could not connect to the peer/)
         if(!cancel) assert(performance.now()-start>=29000,'deadline was not exercised')
         assert.equal((await network.command('status')).peers.length,0)
         release(hidden)
@@ -358,8 +326,7 @@ async function connectBound() {
 
 
 try {
-  if (process.argv.includes('--policy-controls')) await policyRefusals()
-  else if (process.argv.includes('--connect-bound')) await connectBound()
+  if (process.argv.includes('--connect-bound')) await connectBound()
   else {
   execFileSync(`${pgBin}/initdb`, ['-D', pgData, '-U', 'ait_fixture', '--auth-local=trust', '--auth-host=trust', '--no-locale', '--encoding=UTF8'], { stdio: 'ignore' })
   const pgPort = await freePort()
@@ -372,6 +339,16 @@ try {
     record: { $type: 'ait.feed.post', text: 'x'.repeat(1001), createdAt: new Date().toISOString() },
   })).data
   await writeOldPost(a, b); await writeOldPost(b, a)
+  if (process.env.IROH_RELAY_BIN) {
+    const relayPort = await freePort(); relayUrl = `http://127.0.0.1:${relayPort}/`
+    const config = path.join(root, 'relay.toml')
+    fs.writeFileSync(config, `http_bind_addr = "127.0.0.1:${relayPort}"\nenable_quic_addr_discovery = false\nenable_metrics = false\n`)
+    relay = spawn('sandbox-exec', ['-f', path.join(repo,'appview/scripts/peer-loopback.sb'), process.env.IROH_RELAY_BIN, '--dev', '-c', config], { env: { ...process.env, RUST_LOG: 'info' }, stdio: ['ignore', 'pipe', 'pipe'] })
+    await within(new Promise((resolve, reject) => {
+      const ready = c => { fs.appendFileSync(path.join(root,'relay.log'),c); if (/relay: serving on/i.test(c.toString())) resolve() }
+      relay.stdout.on('data', ready); relay.stderr.on('data', ready); relay.once('exit', () => reject(Error('fixture relay exited')))
+    }), 'owned relay readiness')
+  }
   for (const s of instances) {
     await stopPds(s); assert(needsPreparation(s.repo))
     if (s === a) {
@@ -411,52 +388,17 @@ try {
     await tool(s, 'editProfile', { displayName: `${s.name} Upstream`, description: 'Snapshot profile preserves typed avatar', avatar: s.avatarPath })
     await startAppview(s)
   }
-  await defaultAssistance(a)
-  if (process.argv.includes('--server-policy')) {
-    a.peerOptions={bindAddress:`127.0.0.1:${a.appviewPort}`};a.proxyPort=await freePort()
-    await policyRefusals(a)
-  } else {
+  await defaultRelay(a)
   report('existing actors prepared idempotently; DIDs, repository bytes and old token audiences preserved; new private handles')
-  // Real wrapper was reached with assistance explicitly disabled in the fixture.
-  assert.equal(EndpointTicket.fromString(JSON.parse(Buffer.from((await publicLink(a)).slice(9), 'base64url')).ticket).endpointAddr().relayUrl(), null)
-  report('real run-appview.sh starts via realpath guard with fixture assistance explicitly disabled')
-  if (process.env.IROH_RELAY_BIN) {
-    const relayPort = await freePort(); relayUrl = `http://127.0.0.1:${relayPort}/`
-    const config = path.join(root, 'relay.toml')
-    fs.writeFileSync(config, `http_bind_addr = "127.0.0.1:${relayPort}"\nenable_quic_addr_discovery = false\nenable_metrics = false\n`)
-    relay = spawn('sandbox-exec', ['-f', path.join(repo,'appview/scripts/peer-loopback.sb'), process.env.IROH_RELAY_BIN, '--dev', '-c', config], { env: { ...process.env, RUST_LOG: 'info' }, stdio: ['ignore', 'pipe', 'pipe'] })
-    await within(new Promise((resolve, reject) => {
-      const ready = c => { fs.appendFileSync(path.join(root,'relay.log'),c); if (/relay: serving on/i.test(c.toString())) resolve() }
-      relay.stdout.on('data', ready); relay.stderr.on('data', ready); relay.once('exit', () => reject(Error('fixture relay exited')))
-    }), 'owned relay readiness')
-    proxy = dgram.createSocket('udp4'); proxy.bind(0, '127.0.0.1'); await once(proxy, 'listening')
-    secondProxy = dgram.createSocket('udp4'); secondProxy.bind(0, '127.0.0.1'); await once(secondProxy, 'listening')
-    for (const [incoming,outgoing,source,target] of [[secondProxy,proxy,a,b],[proxy,secondProxy,b,a]]) {
-      incoming.on('message',(bytes,from)=>{
-        if (from.address !== '127.0.0.1' || from.port !== source.appviewPort) return
-        if (gateOpen) outgoing.send(bytes,target.appviewPort,'127.0.0.1')
-      })
-    }
-    for (const s of [a,b]) {
-      const exited = once(s.child, 'exit'); s.child.kill('SIGTERM'); await within(exited, 'default AppView close')
-      s.proxyPort = (s === a ? secondProxy : proxy).address().port
-      s.peerOptions = { assistanceRelay: relayUrl, bindAddress: `127.0.0.1:${s.appviewPort}`, directAddress: `127.0.0.1:${(s === a ? proxy : secondProxy).address().port}` }
-      await startAppview(s)
-    }
-  }
   const invitation = await publicLink(a)
   const invitationTicket = JSON.parse(Buffer.from(invitation.slice(9), 'base64url')).ticket
-  if (relay && !process.argv.includes('--repeat-core')) {
-    const start = performance.now()
-    await publicLink(b, invitation, { status: 1 })
-    assert(performance.now() - start >= 29000, 'Link did not exercise the real deadline')
-    assert.equal((await localCommand(b.control, 'status')).peers.length, 0)
-    await publicLink(b, invitation, { interrupt: true, status: 130 })
-    assert.equal((await localCommand(b.control, 'status')).peers.length, 0)
-    report('relay-only Link fails at 30s; prompt-synchronized Ctrl-C cancels without approval')
+  const address = EndpointTicket.fromString(invitationTicket).endpointAddr()
+  assert.equal(address.relayUrl(), relayUrl ?? null, 'invitation carries the relay used by this AppView')
+  if (!relay) {
+    await unapprovedRead(invitation)
+    report('real launch wrapper starts with the relay explicitly disabled')
   }
-  if (!relay) await unapprovedRead(invitation)
-  await publicLink(b, invitation, { openDirect: !!relay })
+  await publicLink(b, invitation)
   await Promise.all([notification(a, b.oldPost.uri), notification(b, a.oldPost.uri)])
   await assert.rejects(localCommand(b.control, 'link', { invitation }))
   assert(a.output.includes(`skipped ${oldOverlong.uri}: post text exceeds 1000 graphemes`))
@@ -465,7 +407,26 @@ try {
   assert(!imported.isError)
   assert.match(imported.content[0].text, /old bobby history/)
   assert(!imported.content[0].text.includes(oldOverlong.uri))
-  report('approved direct streams replay valid history, report the skipped historical post, and refuse invitation reuse')
+  report('approved streams replay valid history, report the skipped historical post, and refuse invitation reuse')
+  if (relay) {
+    const approvals = await Promise.all([a, b].map(async s => (await localCommand(s.control, 'status')).peers[0]))
+    for (const peer of approvals) assert.equal(peer.state, 'Linked')
+    const { replyUri } = await exchangeMessages(a, b)
+    const exited = once(b.child, 'exit'); b.child.kill('SIGTERM'); await within(exited, 'relay peer restart')
+    // Reopen a saved approval whose old ticket only advertised UDP.
+    const stateFile = path.join(path.dirname(b.control), 'machine.json')
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+    const saved = state.peers[approvals[1].id]
+    const oldAddr = EndpointTicket.fromString(saved.ticket).endpointAddr()
+    assert(oldAddr.directAddresses().length)
+    saved.ticket = EndpointTicket.fromAddr(new EndpointAddr(oldAddr.id(), null, oldAddr.directAddresses())).toString()
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+    await startAppview(b)
+    const posted = await tool(a, 'reply', { parent_uri: replyUri, text: '@bobby after the relay-only restart' })
+    await notification(b, /URI: (\S+)/.exec(posted.content[0].text)[1])
+    assert.equal((await localCommand(b.control, 'status')).peers[0].id, approvals[1].id)
+    report('with UDP denied, ait link, historical sync, bidirectional MCP mentions and reopening a saved UDP-only ticket use the native relay')
+  } else {
   const retire = async (s, actor, subject, retired) => actor.call('ait.actor.setRetired', undefined,
     { subject, retired }, { encoding: 'application/json', headers: { 'atproto-proxy': `${s.values.bskyAppViewDid}#bsky_appview` } })
   for (const s of instances) {
@@ -539,7 +500,6 @@ try {
 
 
   let trapRequests = 0
-  if (!relay) { // Adversarial endpoints use the unchanged direct-only fixture run.
   const trap = http.createServer((req, res) => { trapRequests++; res.end('unreachable') })
   trap.listen(0, '127.0.0.1'); await once(trap, 'listening')
   const host = parse(fs.readFileSync(path.join(a.repo, 'pds/.env'))).PDS_HOSTNAME
@@ -569,7 +529,6 @@ try {
     for (const header of ['authorization', 'cookie', 'x-forwarded-for']) assert.equal(forwarded[header], undefined)
   } finally { await new Promise(resolve => trap.close(resolve)) }
   report('approved-peer malformed/absolute targets refuse without crash or SSRF; WSS strips peer credentials')
-  }
   const directory = await tool(a, 'searchActors', { query: 'bobby' })
   assert.match(directory.content[0].text, new RegExp(b.account.did)); assert(!directory.content[0].text.includes('.test'))
   assert.match(directory.content[0].text, /presence unknown/)
@@ -588,51 +547,7 @@ try {
   assert.equal(a.plcDocReads, readsAfterFirst, 'repeat authenticated read must reuse the local viewer-key cache')
   console.log(`viewer-key PLC reads: first=${readsAfterFirst - readsBefore}, repeat=${a.plcDocReads - readsAfterFirst}`)
   await tool(a, 'follow', { target: 'bobby' })
-  const posted = await tool(a, 'post', { text: 'hello @bobby from a direct peer' })
-  const postUri = /URI: (\S+)/.exec(posted.content[0].text)[1]
-  await notification(b, postUri)
-  const replied = await tool(b, 'reply', { parent_uri: postUri, text: 'reply to @alice through local PDS getRecord' })
-  const replyUri = /URI: (\S+)/.exec(replied.content[0].text)[1]
-  await notification(a, replyUri)
-  const thread = await tool(a, 'getPostThread', { post_uri: postUri })
-  assert.match(thread.content[0].text, new RegExp(replyUri))
-  if (relay && !process.argv.includes('--repeat-core')) {
-    const outputStart = a.output.length
-    gateOpen = false
-    await within(new Promise(resolve => {
-      const ready = () => {
-        if (a.output.slice(outputStart).includes('Unavailable: no direct application connection')) {
-          a.events.off('output', ready); resolve()
-        }
-      }
-      a.events.on('output', ready); ready()
-    }), 'native direct-loss status event', 30000)
-    assert.equal((await localCommand(a.control, 'status')).peers[0].state, 'Unavailable')
-    assert.match((await tool(a, 'getProfile', { actor: b.account.did })).content[0].text, /session: presence unknown/)
-    const backlog = await tool(b, 'post', { text: '@alice local commit while direct connection is unavailable' })
-    const backlogUri = /URI: (\S+)/.exec(backlog.content[0].text)[1]
-    assert(!a.push.some(n => n.uri === backlogUri), 'unavailable peer must not have received the new record')
-    gateOpen = true
-    await notification(a, backlogUri, 90000)
-    assert.match(a.output.slice(outputStart), /Linked: direct application path available/)
-    const machineFile = path.join(path.dirname(a.control), 'machine.json')
-    const stateBeforeStatus = fs.readFileSync(machineFile, 'utf8')
-    fs.copyFileSync(path.join(repo,'bin/status.sh'),path.join(a.repo,'bin/status.sh'))
-    fs.copyFileSync(path.join(repo,'bin/lib-service-pids.sh'),path.join(a.repo,'bin/lib-service-pids.sh'))
-    fs.writeFileSync(path.join(a.repo,'bin/curl'), `#!/bin/sh
-case "$*" in
-  *%{http_code}*) printf '%s\\n200' '{"status":"ok","indexing":{"state":"running"}}' ;;
-  *) printf '{}' ;;
-esac
-`, {mode:0o755})
-    fs.symlinkSync(process.execPath,path.join(a.repo,'bin/node'))
-    const statusText = execFileSync('/bin/bash', [path.join(a.repo,'bin/status.sh')], {encoding:'utf8', env:{...process.env,
-      HOME:path.join(a.repo,'home'), AIT_CODEX_SHARED_SOCKET:path.join(a.repo,'no-codex.sock'), PATH:`${path.join(a.repo,'bin')}:/usr/bin:/bin`}})
-    assert.match(statusText, /Linked/)
-    assert.equal(fs.readFileSync(machineFile, 'utf8'), stateBeforeStatus, 'status never mints an invitation')
-    assert.equal(a.push.filter(n => n.uri === backlogUri).length, 1)
-    report('Unavailable is visible while direct UDP is cut; local post survives and sync resumes without loss')
-  }
+  const { postUri, replyUri } = await exchangeMessages(a, b)
   const record = (await b.agent.com.atproto.repo.getRecord({ repo: a.account.did, collection: 'ait.feed.post', rkey: postUri.split('/').at(-1) })).data
   assert.equal(record.uri, postUri); assert.equal(record.value.facets[0].features[0].did, b.account.did)
   await assert.rejects(b.agent.com.atproto.repo.getRecord({ repo: a.account.did, collection: 'ait.feed.post', rkey: postUri.split('/').at(-1), cid: b.oldPost.cid }))
@@ -706,12 +621,10 @@ esac
   assert.match((await tool(a, 'getProfile', { actor: b.account.did })).content[0].text, /session: offline/)
   report('reachable owner without a callback reports Offline; Unlink reports Unknown without losing retained profiles')
 
-  if (relay && !process.argv.includes('--repeat-core')) { await policyRefusals(a); await connectBound() }
   }
   }
 } catch (error) { failure = error; console.error(error) }
 finally {
-  gateOpen = false
   for (const s of instances) {
     if (s.child && s.child.exitCode === null) {
       s.child.kill('SIGTERM')
@@ -721,8 +634,6 @@ finally {
     if (s.callback) await new Promise(resolve => s.callback.close(resolve))
     if (failure) fs.writeFileSync(path.join(s.repo, 'appview-output.log'), s.output || '')
   }
-  if (proxy) { proxy.close(); proxy = undefined }
-  if (secondProxy) { secondProxy.close(); secondProxy = undefined }
   if (relay && relay.exitCode === null) { const exited = once(relay, 'exit'); relay.kill('SIGTERM'); await within(exited, 'owned relay close') }
   if (postmasterPid) {
     assert.equal(Number(fs.readFileSync(path.join(pgData, 'postmaster.pid'), 'utf8').split('\n')[0]), postmasterPid)

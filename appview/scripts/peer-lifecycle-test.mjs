@@ -9,7 +9,7 @@ import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import test from 'node:test'
-import { Endpoint, Connection, SecretKey, EndpointAddr, EndpointTicket, RelayMode, presetMinimal } from '@natewalton/iroh-direct'
+import { Endpoint, Connection, SecretKey, EndpointAddr, EndpointTicket, RelayMode, presetMinimal } from '@number0/iroh'
 import { startPeerNetwork } from '../src/peerNetwork.mjs'
 import { loadState } from '../src/peerState.mjs'
 import { openDb } from '../src/db.ts'
@@ -32,7 +32,7 @@ function fixture(t) {
     directory, db, pdsUrl: 'http://127.0.0.1:9', plcUrl: 'http://127.0.0.1:9',
     localResolver: { did: { resolve: async () => null } },
     accountFile: path.join(root, 'pds/.pds/account.sqlite'),
-    bindAddress: '127.0.0.1:0', assistanceRelay: '',
+    bindAddress: '127.0.0.1:0', relayUrl: '',
   } }
 }
 async function runCli(root) {
@@ -74,10 +74,10 @@ test('incompatible saved relay retains approval and exposes failed attachment th
   const status = await localCommand(path.join(f.directory, 'control.sock'), 'status')
   assert.deepEqual(status.peers, [{
     id: id.toString(), name: 'fixture saved peer', state: 'Unavailable', indexing: null,
-    error: 'unconfigured assistance relay',
+    error: 'unconfigured peer relay',
   }])
   assert.equal(fs.readFileSync(path.join(f.directory, 'machine.json'), 'utf8'), before)
-  assert.match(await runCli(f.root), /Unavailable "fixture saved peer" .*indexing not started: unconfigured assistance relay/)
+  assert.match(await runCli(f.root), /Unavailable "fixture saved peer" .*indexing not started: unconfigured peer relay/)
   await network.close()
   await network.close()
   assert(!fs.existsSync(path.join(f.directory, 'control.sock')))
@@ -158,23 +158,27 @@ test('an occupied command socket remains a fatal local ownership conflict', { ti
 
 test('failed control binding closes an already bound native endpoint', { timeout: 10000 }, async t => {
   const f = fixture(t)
-  // Unix socket paths are bounded on the supported macOS platform; the local
-  // HTTPS bridge and native endpoint are acquired before this bind fails.
-  const directory = path.join(f.root, 'x'.repeat(150))
-  const close = Endpoint.prototype.close, closed = []
+  const close = Endpoint.prototype.close, listen = net.Server.prototype.listen, closed = []
   Endpoint.prototype.close = async function () {
     await close.call(this)
     closed.push(this.isClosed())
   }
-  t.after(() => { Endpoint.prototype.close = close })
-  await assert.rejects(startPeerNetwork({ ...f.options, directory }), /EADDRINUSE|ENAMETOOLONG|EINVAL|listen/)
+  // Node may truncate long Unix socket paths, so inject a collision at the
+  // actual control bind, after the HTTPS listener and endpoint are acquired.
+  net.Server.prototype.listen = function (...args) {
+    if (args[0] !== path.join(f.directory, 'control.sock')) return listen.apply(this, args)
+    process.nextTick(() => this.emit('error', Object.assign(Error('fixture control bind failed'), { code: 'EADDRINUSE' })))
+    return this
+  }
+  t.after(() => { Endpoint.prototype.close = close; net.Server.prototype.listen = listen })
+  await assert.rejects(startPeerNetwork(f.options), { code: 'EADDRINUSE' })
   assert.deepEqual(closed, [true], 'startup failure closes the acquired native endpoint')
 })
 
 test('pairing CONTROL alone cannot report Linked; DATA and unlink use the same snapshot', { timeout: 15000 }, async t => {
   const f = fixture(t), machine = loadState(f.directory)
   const builder = Endpoint.builder(); presetMinimal(builder)
-  builder.directApplicationDataOnly(); builder.bindAddr('127.0.0.1:0')
+  builder.bindAddr('127.0.0.1:0')
   builder.relayMode(RelayMode.disabled())
   builder.alpns(['ait-link/1', 'ait-atproto/1'].map(value => [...Buffer.from(value)]))
   const remote = await builder.bind()
@@ -198,7 +202,7 @@ test('pairing CONTROL alone cannot report Linked; DATA and unlink use the same s
   }
   const peer = (await network.command('status')).peers[0]
   assert.equal(peer.state, 'Linked'); assert.equal(peer.indexing, null)
-  assert.equal(peer.error, 'unconfigured assistance relay')
+  assert.equal(peer.error, 'unconfigured peer relay')
   data.close(0n, []); await data.closed()
   for (let i = 0; i < 100 && (await network.command('status')).peers[0].state !== 'Unavailable'; i++) {
     await new Promise(resolve => setTimeout(resolve, 10))

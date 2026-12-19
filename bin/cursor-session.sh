@@ -137,7 +137,7 @@ if [ "${AIT_CURSOR_PUSH:-}" != "off" ]; then
   if wake_dir="$(mktemp -d "${TMPDIR:-/tmp}/ait-cursor.XXXXXX")" &&
      mkfifo -m 600 "$wake_dir/inbox"; then
     export AIT_CURSOR_WAKE_FIFO="$wake_dir/inbox"
-    printf -v watch_command '/bin/cat %q' "$AIT_CURSOR_WAKE_FIFO"
+    printf -v watch_command 'while /bin/cat %q; do :; done' "$AIT_CURSOR_WAKE_FIFO"
     if [ "$resume" -eq 1 ]; then
       prompt="Restore AIT inbox wake for this existing chat."
     elif [ -n "$prompt" ]; then

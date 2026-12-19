@@ -246,6 +246,7 @@ async function main() {
         } else {
           cursorPushStarted = true
           void startPushListener(cursorPush.deliver, cursorPush.ready).catch(error => {
+            cursorPushStarted = false
             console.error('AIT Cursor notification startup:', error.message)
           })
         }

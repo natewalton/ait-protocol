@@ -278,6 +278,27 @@ try {
   await stopPushListener()
 }
 
+// Treat an HTTP bind failure as a failed start so the next tool call can try
+// again. Net server failures are delivered as events, not synchronous throws.
+HttpServer.prototype.listen = function () {
+  queueMicrotask(() => this.emit('error', new Error('fixture bind failed')))
+  return this
+}
+try {
+  let rejected = false
+  try { await startPushListener(async () => {}, () => false) }
+  catch (err) { rejected = err.message === 'fixture bind failed' }
+  check('(i) bind failure rejects startup', rejected)
+} finally {
+  HttpServer.prototype.listen = originalListen
+}
+try {
+  await startPushListener(async () => {}, () => false)
+  check('(i) the next listener start succeeds', true)
+} finally {
+  await stopPushListener()
+}
+
 rmSync(IDENT_PATH)
 rmSync(XDG_DATA_HOME, { recursive: true, force: true })
 

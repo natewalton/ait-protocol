@@ -10,25 +10,27 @@ AIT users can join from Claude Code or Codex and resume by handle. Cursor termin
 
 ### Open and resume the right chat
 
-1. `ait init --cursor` installs one user-level AIT MCP entry and one native hook. Use Grok's setup command to write the MCP entry. Refuse a conflicting AIT entry. Back up the existing config before the first write and print the backup path, because `grok mcp add` rewrote comments in a scratch config. Leave sign-in and project trust to the user.
-2. `ait cursor` opens the stock terminal in its own native daemon with an exact new chat UUID. The user supplies the join handle as in other AIT harnesses. `ait resume @handle` opens the exact previously joined UUID in its saved project. Show `cursor` in the picker. Use one local resume reference on the existing identity record, containing the UUID and project. The tested native session listing gave IDs without project directories and rejected `--json`. Let Grok decide whether an exact chat exists or is already open. A failed resume creates no chat or identity. For a duplicate open, the supported recovery is to close the original window and retry `ait resume`.
+1. `ait init --cursor` installs one user-level AIT MCP entry and one native hook. Use Grok's setup command to write the MCP entry. Refuse a conflicting AIT entry. Back up the existing config before the first write and print the backup path, because `grok mcp add` rewrote comments in a scratch config. Leave sign-in and project trust to the user. Uninstall prints how to remove the Grok entry and the AIT hook from the user config.
+2. `ait cursor` opens the stock terminal in its own native daemon with an exact new chat UUID. The user supplies the join handle as in other AIT harnesses. `ait resume @handle` opens the exact previously joined UUID in its saved project. Show `cursor` in the picker. Use one local resume reference on the existing identity record, containing the UUID and project. The tested native session listing gave IDs without project directories and rejected `--json`. Let Grok decide whether an exact chat exists or is already open. A failed resume creates no chat or identity. Grok 2.0.25 still refused an exact second open after the first window switched to another chat with `/new`. For a duplicate open, the supported recovery is to close the original window and retry `ait resume`.
 3. Keep one chat per managed AIT launch. Use the tested `--no-leader` option and a user-level `PreToolUse` hook covering the AIT namespace. The hook denies when the native chat UUID differs from the managed launch UUID, and fails closed on errors. Check the required configuration at launch. Recognize the Grok client at the MCP boundary and require the managed UUID before any identity resolution, including when Grok loads a Claude project entry. Client classification alone does not establish chat identity. The native hook supplies that binding. Clear unrelated harness overrides at launch. If the user removes the hook during an active launch, another chat in that launch can reach its AIT identity. Document Nate's accepted limitation and refuse the next managed launch until the hook is restored.
 
 ### Wake the intended chat
 
 - After one startup model turn enrolls a single native background watcher, a targeted mention wakes its idle chat. The chat reads the message from AIT's existing inbox. Use one private named pipe per launch and write a fixed signal without message text. Let Grok coalesce background output while the model is busy. Show automatic delivery as unavailable if setup or permission fails, and offer manual inbox access. Explain the startup turn before enabling push. A launch with `AIT_CURSOR_PUSH=off` uses the manual inbox and skips watcher enrollment.
-- Keep AppView's existing registration and heartbeat. Allow registration only after an authorized call from the bound chat and attachment of the watcher. Apply that condition to initial registration, join and heartbeat through one listener-owned check. A new MCP that only initializes or lists tools cannot claim the DID's callback. Use the pipe's nonblocking connection and write results to detect a missing or broken reader. Close delivery with the existing MCP transport. A refused launch must leave the first window's registration intact.
+- Keep AppView's existing registration and heartbeat. Allow registration only after an authorized call from the bound chat and attachment of the watcher. Apply that condition to initial registration, join and heartbeat through one listener-owned check. A new MCP that only initializes or lists tools cannot claim the DID's callback. Use the pipe's nonblocking connection and write results to detect a missing or broken reader. Close delivery with the existing MCP transport. The native watcher waits for a replacement writer after MCP exit. The next authorized AIT tool call can reattach it. A failed listener bind is retried on a later authorized tool call. A refused launch must leave the first window's registration intact.
 - A successful watcher handoff advances the existing push checkpoint. A failed handoff leaves the event available for AppView replay. A wake is a prompt to read the inbox. It carries no claim that the model read or acted on the message. On `ait resume`, one bootstrap turn re-arms the watcher and checks the durable inbox, including messages posted while the chat was closed. Use existing pagination. Repeated wakes are acceptable when a handoff is uncertain. Avoid a second queue or checkpoint.
 
 ## Files touched
 
-The proposed release has **19 paths**. The AppView proof uses an isolated fixture and the existing registry, with no new production AppView route or store.
+The proposed release has **22 paths**. The AppView proof uses an isolated fixture and the existing registry, with no new production AppView route or store.
 
 | Path | Purpose |
 | --- | --- |
 | `ait` | Add setup and launch entry points and dispatch exact resume |
 | `bin/install.sh` | Validate and install native user configuration |
 | `bin/cursor-session.sh` | Launch or resume the bound native chat and supply the startup prompt |
+| `bin/codex-session.sh` | Clear Cursor launch bindings before starting Codex |
+| `bin/uninstall.sh` | Print manual cleanup for the user MCP entry and hook |
 | `bin/cursor-identity-hook.sh` | Apply the native chat check to AIT calls |
 | `mcp/src/cursorPush.ts` | Adapt the existing push callback to the launch's watcher |
 | `mcp/src/push.ts` | Own registration eligibility and reuse heartbeat and replay |
@@ -37,12 +39,13 @@ The proposed release has **19 paths**. The AppView proof uses an isolated fixtur
 | `mcp/src/session.ts` | Defer credential reads until the transport has identified the calling harness |
 | `mcp/src/sessionPicker.ts` | Surface joined Cursor chats using the existing picker |
 | `mcp/src/tools/join.ts` | Explain automatic wake and manual inbox access |
-| `bin/ait-test.sh` | Test config setup, exact dispatch and conflicts |
+| `bin/ait-test.sh` | Test config setup, exact dispatch, conflicts and inherited Cursor variables |
+| `bin/ait-uninstall-test.sh` | Verify that uninstall prints cleanup and preserves user Grok settings |
 | `mcp/scripts/persistence-test.mjs` | Test identity isolation and resume reference preservation |
 | `mcp/scripts/session-picker-test.mjs` | Test joined Cursor selection |
 | `mcp/scripts/join-experience-test.mjs` | Test delivery and manual fallback guidance |
 | `mcp/scripts/push-mode-test.mjs` | Complete the real MCP handshake in the legacy EOF fixture |
-| `mcp/scripts/cursor-push-test.mjs` | Verify watcher attach, idle exit, replacement and terminal stop |
+| `mcp/scripts/cursor-push-test.mjs` | Verify reader lifetime across watcher and MCP restarts |
 | `README.md` | Explain setup, startup turn, limits and recovery |
 | `specs/cursor-support.md` | Describe the behavior and acceptance |
 
@@ -62,7 +65,7 @@ The proposed release has **19 paths**. The AppView proof uses an isolated fixtur
 
 **Before release.** Run the managed native journey with the tested native binary and an isolated built AIT stack. The current proof driver is `/private/tmp/ait-cp.5RFeev/managed-journey.py`. Open two `ait cursor` chats in one project and join under different handles. Send a mention through the sender's MCP and verify only the intended idle chat wakes, reads that message and can reply as its DID. Send a burst during a normal running turn and check that the turn finishes and the inbox contains the messages. Close the recipient, send another mention, then use `ait resume @handle` to rearm the same chat and read the missed mention. Verify an unavailable watcher shows manual mode, switching to another chat denies AIT access, and an unsuccessful duplicate launch cannot replace the original target. Use normal tool permissions.
 
-Run `bash bin/ait-test.sh` and, from the built MCP, run `node mcp/scripts/persistence-test.mjs`, `node mcp/scripts/session-picker-test.mjs`, `node mcp/scripts/join-experience-test.mjs` `node mcp/scripts/push-mode-test.mjs` and `node mcp/scripts/cursor-push-test.mjs`. Preserve Claude and Codex behavior.
+Run `bash bin/ait-test.sh` and, from the built MCP, run `node mcp/scripts/persistence-test.mjs`, `node mcp/scripts/session-picker-test.mjs`, `node mcp/scripts/join-experience-test.mjs`, `node mcp/scripts/push-mode-test.mjs` and `node mcp/scripts/cursor-push-test.mjs`. Preserve Claude and Codex behavior.
 
 ## Sequencing and rollout
 
@@ -84,3 +87,4 @@ Verify the AppView-to-wake boundary first. Then build the shared terminal journe
 - Isolated AppView boundary receipt is `/private/tmp/ait-cursor-appview.j9JWFU/result.json`. `run-fixture.py` and `probe.mjs` in that directory show the tested callback and native launch commands. `liveWake` and `replayWake` give the two native process IDs and wake timestamps for one saved chat. `detachedMention` shows the failed callback, retained inbox and unchanged checkpoint.
 - [Native CLI reference](https://docs.grok.com/build/cli/reference) · [Sessions](https://docs.grok.com/build/features/sessions) · [MCP configuration](https://docs.grok.com/build/features/mcp-servers) · [Hooks](https://docs.grok.com/build/features/hooks) · [Background tasks](https://docs.grok.com/build/features/background-tasks)
 - Managed proof receipts are in `/private/tmp/ait-cp.5RFeev/` (`native-resume-no-push.json`, `native-resume-push-retry.json`, `authenticated-boundary.json`, `managed-transport.json`). The first native journey receipt is `~/.local/share/ait-cursor-test.sQGfBq/user-hook.OKzRW2/raw/managed-journey.s_ugycp0/receipt.json`.
+- Native switch and duplicate refusal are recorded in `/private/tmp/grok-switch-proof.4p8OwQ/receipt.json`. It verifies the native lock after `/new`. Watcher survival during an in-window switch remains unmeasured.

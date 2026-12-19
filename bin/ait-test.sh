@@ -1367,6 +1367,7 @@ chmod +x "$lifecycle/bin/codex-session.sh"
 : > "$lifecycle/mcp/dist/codex/tuiRelay.js"
 cat > "$lifecycle/shim/node" <<'EOF'
 #!/bin/bash
+[ -z "${AIT_CURSOR_SESSION_ID+x}${AIT_CURSOR_PROJECT+x}${AIT_CURSOR_WAKE_FIFO+x}${AIT_CURSOR_PUSH+x}" ] || exit 1
 printf '%s' "$$" > "$AIT_DRIVER_PID_FILE"
 if [ "${AIT_DRIVER_STARTUP_NOTICE:-}" = 1 ]; then
   [ "${AIT_CODEX_STARTUP_NOTICE_FD:-}" = 3 ] || exit 1
@@ -1439,6 +1440,8 @@ EOF
 chmod +x "$lifecycle/shim/pgrep" "$lifecycle/shim/ps"
 export AIT_CODEX_SHARED_SOCKET="$lifecycle/shared.sock" AIT_LIFECYCLE_REPO="$lifecycle"
 export AIT_TEST_SHARED_PID="$shared_fixture_pid"
+export AIT_CURSOR_SESSION_ID=22222222-2222-4222-8222-222222222222
+export AIT_CURSOR_PROJECT="$lifecycle/cursor-project" AIT_CURSOR_WAKE_FIFO="$lifecycle/cursor.fifo" AIT_CURSOR_PUSH=off
 for cached in absent 99999999 "$second_session_pid" "$shared_fixture_pid"; do
   if [ "$cached" = absent ]; then rm -f "$lifecycle/logs/ait-codex-appserver.pid"
   else printf '%s\n' "$cached" > "$lifecycle/logs/ait-codex-appserver.pid"; fi
@@ -1452,6 +1455,7 @@ pass "Codex resume repairs absent, dead and unrelated PID caches without disturb
 # Drive the genuinely-new background-launch branch, retaining prior diagnostics.
 cat > "$lifecycle/bin/run-codex-appserver.sh" <<'EOF'
 #!/bin/bash
+[ -z "${AIT_CURSOR_SESSION_ID+x}${AIT_CURSOR_PROJECT+x}${AIT_CURSOR_WAKE_FIFO+x}${AIT_CURSOR_PUSH+x}" ] || exit 1
 echo NEW-STDOUT
 echo NEW-STDERR >&2
 touch "$AIT_TEST_WAIT_FOR_LAUNCH"
@@ -1467,8 +1471,8 @@ for stream in log err; do
   assert_contains "$text" KEEP-STD
   assert_contains "$text" NEW-STD
 done
-unset AIT_TEST_WAIT_FOR_LAUNCH
-pass "shared-server launch preserves existing stdout and stderr logs"
+unset AIT_TEST_WAIT_FOR_LAUNCH AIT_CURSOR_SESSION_ID AIT_CURSOR_PROJECT AIT_CURSOR_WAKE_FIFO AIT_CURSOR_PUSH
+pass "shared-server launch preserves existing logs and isolates Cursor bindings from Codex"
 export AIT_TERMINAL_LAUNCHER="$lifecycle/bin/codex-session.sh"
 AIT_TEST_TERMINAL=1 PATH="$lifecycle/shim:/usr/bin:/bin" /usr/bin/expect <<'EOF'
 set timeout 15

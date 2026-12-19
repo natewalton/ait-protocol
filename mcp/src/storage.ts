@@ -98,6 +98,7 @@ function validResumeProject(project: unknown): project is string {
 }
 
 export function cursorSessionBinding(): CursorResumeReference | null {
+  if (process.env.AIT_NOTIFICATION_MODE === 'codex') return null
   const identifier = canonicalUuid(process.env.AIT_CURSOR_SESSION_ID)
   const project = process.env.AIT_CURSOR_PROJECT
   return identifier && validResumeProject(project) ? { identifier, project } : null

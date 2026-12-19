@@ -79,9 +79,13 @@ export async function startPushListener(
     })
   })
 
-  await new Promise<void>((resolve) =>
-    httpServer.listen(0, '127.0.0.1', resolve),
-  )
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject)
+    httpServer.listen(0, '127.0.0.1', () => {
+      httpServer.off('error', reject)
+      resolve()
+    })
+  })
   if (listenerGeneration !== generation) {
     httpServer.closeAllConnections?.()
     await new Promise<void>(resolve => httpServer.close(() => resolve()))

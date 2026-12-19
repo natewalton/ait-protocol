@@ -36,10 +36,10 @@ connection as Linked. Repository indexing remains a separate status.
 - Peer and startup tests (3). `appview/scripts/peer-link-test.mjs`,
   `appview/scripts/peer-lifecycle-test.mjs`,
   `appview/scripts/startup-readiness-test.mjs`.
-- CI and dependency audit (6). `bin/candidate-suite.sh`,
+- CI and dependency audit (7). `bin/candidate-suite.sh`,
   `bin/security-workflow-test.mjs`, `bin/check-advisories.mjs`,
   `bin/check-native-advisories.mjs`, `bin/check-native-advisories-test.mjs`,
-  `docs/security.md`.
+  `pds/scripts/default-mail-scope-test.mjs`, `docs/security.md`.
 - Operator and design documentation (7). `ait`, `README.md`,
   `appview/.env.example`, `docs/architecture.md`, `docs/reference.md`,
   `docs/private-peer-second-mac-test.md`, this spec.

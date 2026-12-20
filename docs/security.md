@@ -540,6 +540,8 @@ packages to 1.0.230. A live crates.io index sweep verified all 432 registry
 entries and their checksums against the replacement lock. No entries were yanked.
 The first immutable package remains available for historical verification.
 
+Nate approved carrying the six npm decisions and the two maintenance determinations to the replacement peer.13 tree `sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631` on December 20, 2026. Their reviewed scope and January 19 expiry are unchanged. The new maintenance records bind the exact replacement artifact. @ait-skills-dev independently verified the replacement lock, target graph, and decision bindings.
+
 <!-- security-policy -->
 ```json
 {
@@ -670,6 +672,76 @@ The first immutable package remains available for historical verification.
     }
   ],
   "dispositions": [
+    {
+      "id": "rust-RUSTSEC-2026-0374-iroh-1.2.0-ait.1",
+      "ecosystem": "rust",
+      "workspace": "appview",
+      "package": "basic-toml",
+      "version": "0.1.10",
+      "advisory": "RUSTSEC-2026-0374",
+      "reviewedSeverity": "info",
+      "advisoryStatus": "active",
+      "advisoryRevision": "sha256:05c547d6e39cb0765cc96067f88cb8ab55a4b5335a98ecf7f6a67a3a0be27e9e",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
+      "reason": "The full workspace lock includes this build dependency of the Swift/Kotlin binding generator. It is absent from the arm64 Node binding’s normal and build dependency graph. The regression binds this finding to the reviewed loaded addon and the gate retains the full source lock audit.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "appview/node_modules/@number0/iroh/Cargo.lock:basic-toml@0.1.10",
+          "dependencyFingerprint": "sha256:e48f312305e74bf99fe13e79a6ccd4939f8857a586f3fcd3570b1c12dc3b4675"
+        }
+      ],
+      "evidence": [
+        "https://rustsec.org/advisories/RUSTSEC-2026-0374.html",
+        "https://github.com/natewalton/iroh-ffi/blob/1a68b17b06d0c6521ab6ca35cf44d30a64d8b5f5/Cargo.lock"
+      ],
+      "regressions": [
+        {
+          "path": "bin/iroh-macos-artifact-test.mjs",
+          "check": "patched-iroh-macos-artifact"
+        }
+      ]
+    },
+    {
+      "id": "rust-RUSTSEC-2026-0543-iroh-1.2.0-ait.1",
+      "ecosystem": "rust",
+      "workspace": "appview",
+      "package": "chrono",
+      "version": "0.4.45",
+      "advisory": "RUSTSEC-2026-0543",
+      "reviewedSeverity": "info",
+      "advisoryStatus": "active",
+      "advisoryRevision": "sha256:2ada3351db1564cef8838727c525cfbd15a69929045bb06d9de75f95666de2e4",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
+      "reason": "The full workspace lock includes this target-specific dependency. It is absent from the arm64 Node binding’s normal and build dependency graph. The regression binds this finding to the reviewed loaded addon and the gate retains the full source lock audit.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "appview/node_modules/@number0/iroh/Cargo.lock:chrono@0.4.45",
+          "dependencyFingerprint": "sha256:4f951a82272555d7d3eca99bbd336b8ed49a5be39c4695e9b6d930a5bb8a063b"
+        }
+      ],
+      "evidence": [
+        "https://rustsec.org/advisories/RUSTSEC-2026-0543.html",
+        "https://github.com/natewalton/iroh-ffi/blob/1a68b17b06d0c6521ab6ca35cf44d30a64d8b5f5/Cargo.lock"
+      ],
+      "regressions": [
+        {
+          "path": "bin/iroh-macos-artifact-test.mjs",
+          "check": "patched-iroh-macos-artifact"
+        }
+      ]
+    },
     {
       "id": "rust-RUSTSEC-2026-0374-iroh-1.2.0-ait.0",
       "ecosystem": "rust",
@@ -1259,7 +1331,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1305,7 +1377,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1425,7 +1497,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1582,7 +1654,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1628,7 +1700,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -2089,7 +2161,7 @@ The first immutable package remains available for historical verification.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
+        "candidateTree": "sha256:a9e8ae60ac46709666d52554c57c0a0c45bed224e4ab10365fed81ed9fba0631",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",

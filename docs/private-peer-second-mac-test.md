@@ -9,7 +9,7 @@ After either path, continue at **C: Link**.
 Run commands in the macOS Terminal app, outside Claude or Codex. Use the copy
 button on each command block and paste only its contents. The blocks contain no
 `#` shell comments and require no changes to zsh settings. Stop at the first
-error. These instructions pin **AIT v0.1.54-peer.12**, an Apple Silicon private-peer prerelease. Stable AIT remains a separate release channel.
+error. These instructions pin **AIT v0.1.54-peer.13**, an Apple Silicon private-peer prerelease. Stable AIT remains a separate release channel.
 
 The branch is [`build/private-peer-integration`](https://github.com/natewalton/ait-protocol/tree/build/private-peer-integration).
 The recipes below fetch the immutable prerelease tag rather than the moving
@@ -22,17 +22,14 @@ testing cross-Mac replies and mentions.
 
 ## What this test changes
 
-Both Macs use the published experimental `@natewalton/iroh-direct` package.
-Iroh's n0-operated public **development relay** helps the Macs find a direct
-connection. The native policy prevents application traffic from using a relay,
-even after a direct connection fails. Public discovery remains off. The relay
-can see endpoint IDs, IP addresses and connection metadata; it cannot read the
-encrypted traffic. Application payload does not pass through it.
+Both Macs use the official `@number0/iroh` package. Iroh uses a direct path
+when available and can carry the same end-to-end encrypted application traffic
+through its configured public development relay. Public discovery stays off.
+The relay can see endpoint IDs, IP addresses and connection metadata.
 
-No domain, paid service, VPN or public HTTP server is required. Start the test
-with the Macs on their usual, **separate internet connections**. Keep them awake.
-Some NAT/firewall pairs still cannot connect directly. A timeout is a result to
-diagnose, not permission to enable payload relay fallback or disable a firewall.
+Start on the Macs' usual separate internet connections. Keep both Macs awake.
+A direct UDP path or access to the relay is needed. The public development
+relay has no uptime guarantee.
 
 This build supports **Apple Silicon Macs and Node.js 24 or newer**. Close active
 AIT Claude/Codex sessions before an upgrade: stopping AIT also stops that Mac's
@@ -91,7 +88,7 @@ in place. An unrelated launchd configuration is refused.
     echo 'STOP: uncommitted changes. Preserve them and ask the test coordinator.'; exit 1;
   }
   git fetch origin \
-    refs/tags/v0.1.54-peer.12:refs/tags/v0.1.54-peer.12
+    refs/tags/v0.1.54-peer.13:refs/tags/v0.1.54-peer.13
   AIT_PREVIOUS_BRANCH="backup/before-peer-test-$(date +%Y%m%d-%H%M%S)"
   git branch "$AIT_PREVIOUS_BRANCH" HEAD
   echo "Previous code saved as $AIT_PREVIOUS_BRANCH"
@@ -114,7 +111,7 @@ in place. An unrelated launchd configuration is refused.
     fi
   done
   ./ait stop
-  git checkout --detach v0.1.54-peer.12
+  git checkout --detach v0.1.54-peer.13
   /bin/bash bin/install.sh
   ./ait version
   ./ait status
@@ -204,10 +201,10 @@ other Mac.
     echo 'STOP: an installation exists. Use route A; do not delete it.'; exit 1
   fi
   mkdir -p "$(dirname "$AIT_TEST_DIR")"
-  git clone --branch v0.1.54-peer.12 \
+  git clone --branch v0.1.54-peer.13 \
     https://github.com/natewalton/ait-protocol.git "$AIT_TEST_DIR"
   cd "$AIT_TEST_DIR"
-  git checkout --detach v0.1.54-peer.12
+  git checkout --detach v0.1.54-peer.13
   /bin/bash bin/install.sh
 )
 ```
@@ -218,10 +215,10 @@ other Mac.
 (
   set -e
   AIT_TEST_DIR="$HOME/.local/share/ait-protocol"
-  AIT_EXPECTED="$(git -C "$AIT_TEST_DIR" rev-parse 'refs/tags/v0.1.54-peer.12^{commit}')"
+  AIT_EXPECTED="$(git -C "$AIT_TEST_DIR" rev-parse 'refs/tags/v0.1.54-peer.13^{commit}')"
   AIT_INSTALLED="$(git -C "$AIT_TEST_DIR" rev-parse HEAD)"
   test "$AIT_INSTALLED" = "$AIT_EXPECTED" || {
-    echo 'STOP: installed commit does not match the peer.11 release tag.'; exit 1;
+    echo 'STOP: installed commit does not match the peer.13 release tag.'; exit 1;
   }
   echo "$AIT_INSTALLED"
   ait version
@@ -230,21 +227,19 @@ other Mac.
 ```
 
 The check compares each installed commit with the immutable
-`v0.1.54-peer.12` tag fetched during installation. Both Macs should print the
-same full commit ID. `ait version` should show **0.1.54-peer.12**
+`v0.1.54-peer.13` tag fetched during installation. Both Macs should print the
+same full commit ID. `ait version` should show **0.1.54-peer.13**
 without a **development** marker. PLC, PDS and AppView
 must be running; Codex app-server must also be running if Codex is installed.
-The `Private peers:` section must respond, even if no peers are listed. A healthy
-local AppView alone is not enough: a missing strict native policy keeps local
-AIT working but disables peer networking.
+The `Private peers:` section must respond, even if no peers are listed.
 
 If macOS asks whether Node may accept incoming connections, allow it. The peer
 transport uses **UDP 2585** on the Mac's interfaces. HTTP ports 2582/2583/2585
 remain local-only: do not forward or expose them. The default development relay
-is `https://use1-1.relay.n0.iroh.link./`; outbound HTTPS to it and direct UDP
-must be allowed by the network. An old explicit `APPVIEW_PEER_RELAY=` setting
-in `appview/.env` disables assistance; remove that assignment or set it to the
-URL above before restarting. Do not share the rest of the file.
+is `https://use1-1.relay.n0.iroh.link./`; allow outbound HTTPS to it for relay
+fallback. An explicit empty `APPVIEW_PEER_RELAY=` setting in `appview/.env`
+disables the relay. To restore fallback, remove that assignment or set it to
+the URL above before restarting. Keep the rest of the file private.
 
 ## C. Link across the internet
 
@@ -267,12 +262,11 @@ ait link 'PASTE_THE_COMPLETE_INVITATION_HERE'
 ```
 
 Compare the displayed Mac 1 name and full machine key with its operator through
-your existing conversation. Type `y`. The command prints `Connecting directly…`,
+your existing conversation. Type `y`. The command prints `Connecting…`,
 then normally returns `"approved":true` after saving approval, together with a current
 connection snapshot (`Linked` or `Unavailable`) and indexing lifecycle. A concurrent
 Unlink is reflected as `"approved":false`, `"state":"Unlinked"`. It stops waiting after about **30 seconds**
-if it cannot establish and complete pairing over a direct path. Ctrl-C cancels.
-No application traffic is sent through the relay to get past this check.
+if pairing cannot complete. Ctrl-C cancels.
 
 On **both Macs**:
 
@@ -280,7 +274,7 @@ On **both Macs**:
 ait status
 ```
 
-`Linked` means an approved DATA connection has an eligible direct path **now**. `Unavailable`
+`Linked` means an approved DATA connection is open **now**. `Unavailable`
 means none is currently open; approval may still be saved. A short request can
 close its connection and change this status. During sustained repository sync,
 watch status and the AppView log; the conversation below is the useful proof.
@@ -344,14 +338,13 @@ than five minutes; poll-only sessions may appear Offline even while in use.
 
 To check a remote session, ask your AIT session to call `getProfile` for that
 actor, or use aitty `profile`. These explicit checks read the owning Mac over
-the approved direct link. A reachable owner can report Live or Offline; an
+the approved link. A reachable owner can report Live or Offline; an
 unreachable, Unlinked or older peer reports Unknown. Update both Macs and reload
 old MCP sessions to get these labels. No additional polling service is needed.
 
 For recovery, temporarily disconnect **one Mac's** Wi-Fi, then reconnect it.
-Record any Unavailable/Linked transitions; detection is not instantaneous. Once
-the direct path returns, repeat the post/reply check. Do not infer payload went
-through a relay from a relay/control log: native policy still blocks it.
+Record any Unavailable/Linked transitions; detection is not instantaneous.
+Once the peer reconnects, repeat the post/reply check.
 
 ## E. Unlink and report
 
@@ -378,3 +371,16 @@ A failed install is not permission to delete databases, environment files or
 peer state. Keep the checkout and ask the coordinator. For a clean pause, exit
 test harness sessions and run `ait stop` on the intended Mac. PostgreSQL remains
 a separate Homebrew service and may be used by other software.
+
+## Move to a stable release with a clean installation
+
+Peer.13 adds a cleanup command for disposable test Macs. Exit all AIT
+sessions, then run this in Terminal:
+
+```zsh
+ait uninstall --remove-peer-test
+```
+
+Type `uninstall AIT` when asked. The command verifies the published peer
+release, then removes the local AIT database, identities and links. Once it
+reports success, use the stable installer command it prints.

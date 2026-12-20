@@ -13,7 +13,7 @@ export function verifyMailScope(candidate, env = process.env) {
   const reviewed = {
     'bin/install.sh': '71d3273c6085f71a9e4092723730299ddb8daa894ea132cef0e6ce539100fc57',
     'pds/launcher.js': '68d5ce1cb794e48e76fce5b7ee2b23777a2354f0e9eeaad08d7e0df80e2b9f92',
-    'appview/src/peerNetwork.mjs': '874f6d592e5836b1fad89c371bc230dd23b7e02d3cd80f9581cdaabae7737e58',
+    'appview/src/peerNetwork.mjs': '3fd68e48551749a4ed7ee3c9664ac658365272eda6a7272eedbda860c58b590f',
   }
   for (const [file, digest] of Object.entries(reviewed)) {
     assert.equal(createHash('sha256').update(readFileSync(path.join(candidate, file))).digest('hex'), digest,

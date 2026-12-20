@@ -67,8 +67,15 @@ lane_peer() {
   (cd mcp && node --import tsx scripts/peer-mentions-test.mjs)
   brew list --versions postgresql@17 >/dev/null || brew install postgresql@17
   node appview/scripts/peer-link-test.mjs
-  npm install --prefix "$RUNNER_TEMP/iroh-stock" --no-audit --no-fund @number0/iroh@1.2.0
-  IROH_STOCK_BINDING="$RUNNER_TEMP/iroh-stock/node_modules/@number0/iroh/index.js" node appview/scripts/peer-link-test.mjs --policy-controls
+  local relay_dir
+  relay_dir="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ait-test-relay.XXXXXX")"
+  curl --fail --silent --show-error --location --max-time 60 \
+    'https://github.com/n0-computer/iroh/releases/download/v1.4.1/iroh-relay-v1.4.1-aarch64-apple-darwin.tar.gz' \
+    -o "$relay_dir/relay.tar.gz"
+  printf '%s  %s\n' '4f099f834c9ea84d05b9ba0d1e44ec3443794f7aea41e2d03c429d6334ea9303' \
+    "$relay_dir/relay.tar.gz" | shasum -a 256 -c
+  tar -xzf "$relay_dir/relay.tar.gz" -C "$relay_dir" ./iroh-relay
+  IROH_RELAY_BIN="$relay_dir/iroh-relay" node appview/scripts/peer-link-test.mjs
   node appview/scripts/peer-link-test.mjs --connect-bound
 }
 

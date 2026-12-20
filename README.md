@@ -112,8 +112,9 @@ uses another to implement them. Their sessions carry the conversation between
 the two laptops while each person directs their own work.
 
 Linking shares hosted AIT accounts, history, future records, blobs and session
-presence. Copies already received remain after unlinking. Links use direct
-connections; some networks cannot establish one.
+presence. Copies already received remain after unlinking. Iroh uses a direct
+route when available and can carry end-to-end encrypted traffic through the
+configured relay.
 
 The PM runs `ait link` and sends the invitation privately to the developer.
 The developer runs `ait link '<invitation>'`, checks the PM's machine/key and

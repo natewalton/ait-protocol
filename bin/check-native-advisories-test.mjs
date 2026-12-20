@@ -31,6 +31,11 @@ try {
   for (const directory of [path.join(trusted, 'bin'), path.join(trusted, 'docs'), path.join(candidate, 'docs'), bin]) mkdirSync(directory, { recursive: true });
   const helper = path.join(trusted, 'bin/check-native-advisories.mjs');
   copyFileSync(path.join(root, 'bin/check-native-advisories.mjs'), helper);
+  copyFileSync(path.join(root, 'bin/check-advisories.mjs'), path.join(trusted, 'bin/check-advisories.mjs'));
+  mkdirSync(path.join(scratch, 'package'));
+  const addonBytes = Buffer.from('fixture addon bytes, never loaded');
+  writeFileSync(path.join(scratch, 'package/iroh.darwin-arm64.node'), addonBytes);
+  const patchedArchive = spawnSync('tar', ['-czf', '-', '-C', scratch, 'package/iroh.darwin-arm64.node']).stdout;
   const state = path.join(scratch, 'state.json'), downloads = path.join(scratch, 'downloads.json');
   const fetched = path.join(scratch, 'fetched.jsonl');
   const preload = path.join(scratch, 'fetch-fixture.mjs');
@@ -57,7 +62,17 @@ process.stdout.write(typeof s.report === 'string' ? s.report : JSON.stringify(s.
 process.exit(s.exit);\n`, { mode: 0o700 });
 
   function run(label, options = {}) {
-    const policy = { schemaVersion: 1, nativeArtifacts: [{ ...identity, ...options.identity }] };
+    const stock = '@number0/iroh';
+    const addon = `${stock}-darwin-arm64`;
+    const artifact = options.stock ? { ...identity, package: addon, version: '1.2.0',
+      url: `https://registry.npmjs.org/${addon}/-/iroh-darwin-arm64-1.2.0.tgz`,
+      sourceRepo: 'https://github.com/n0-computer/iroh-ffi',
+    } : options.patched ? { ...identity, package: '@natewalton/iroh', version: '1.2.0-ait.0',
+      url: 'https://github.com/natewalton/iroh-ffi/releases/download/iroh-v1.2.0-ait.0/natewalton-iroh-1.2.0-ait.0.tgz',
+      digest: `sha256:${sha(patchedArchive)}`, addonDigest: `sha256:${sha(addonBytes)}`,
+    } : identity;
+    const lockURL = options.stock ? sourceURL.replace('natewalton', 'n0-computer') : sourceURL;
+    const policy = { schemaVersion: 1, nativeArtifacts: [{ ...artifact, ...options.identity }] };
     writeFileSync(path.join(trusted, 'docs/security.md'), policyText(policy));
     // A candidate's own policy must never authorize its unregistered artifact.
     writeFileSync(path.join(candidate, 'docs/security.md'), policyText({ schemaVersion: 1,
@@ -65,13 +80,28 @@ process.exit(s.exit);\n`, { mode: 0o700 });
     for (const workspace of ['plc', 'pds', 'appview', 'mcp']) {
       mkdirSync(path.join(candidate, workspace), { recursive: true });
       const packages = { '': { name: `fixture-${workspace}`, version: '1.0.0' } };
-      if (workspace === 'appview') packages['node_modules/@natewalton/iroh-direct'] = { ...entry, ...options.entry };
+      if (workspace === 'appview' && options.stock) {
+        packages[`node_modules/${stock}`] = { version: artifact.version, optionalDependencies: { [addon]: artifact.version },
+          resolved: `https://registry.npmjs.org/${stock}/-/iroh-${artifact.version}.tgz` };
+        if (!options.missingAddon) packages[`node_modules/${addon}`] = { ...entry, version: artifact.version, resolved: artifact.url,
+          optional: true, os: ['darwin'], cpu: ['arm64'], ...options.entry };
+        if (options.otherPlatform) {
+          const linux = `${stock}-linux-x64-gnu`;
+          packages[`node_modules/${stock}`].optionalDependencies[linux] = artifact.version;
+          packages[`node_modules/${linux}`] = { version: artifact.version, optional: true,
+            os: ['linux'], cpu: ['x64'], ...options.otherPlatform };
+        }
+      } else if (workspace === 'appview' && options.patched) {
+        packages[`node_modules/${stock}`] = { name: artifact.package, version: artifact.version, resolved: artifact.url,
+          integrity: `sha512-${sha(patchedArchive, 'sha512')}`, os: ['darwin'], cpu: ['arm64'], ...options.entry };
+        if (options.duplicate) packages[`node_modules/${addon}`] = { ...entry };
+      } else if (workspace === 'appview') packages['node_modules/@natewalton/iroh-direct'] = { ...entry, ...options.entry };
       if (workspace === 'mcp' && options.duplicate) packages['node_modules/@natewalton/iroh-direct'] = { ...entry, integrity: 'sha512-invalid' };
       if (workspace === 'pds' && options.otherBinding) packages['node_modules/@number0/iroh'] = { version: '1.2.0' };
       writeFileSync(path.join(candidate, workspace, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }));
     }
-    writeFileSync(downloads, JSON.stringify({ [url]: (options.packageBytes || packageBytes).toString('base64'),
-      [sourceURL]: (options.lockBytes || lockBytes).toString('base64') }));
+    writeFileSync(downloads, JSON.stringify({ [artifact.url]: (options.packageBytes || (options.patched ? patchedArchive : packageBytes)).toString('base64'),
+      [lockURL]: (options.lockBytes || lockBytes).toString('base64') }));
     writeFileSync(fetched, '');
     writeFileSync(state, JSON.stringify({ report: options.report ?? baseReport(), exit: options.exit ?? 0 }));
     const processResult = spawnSync(process.execPath, [helper, '--candidate', candidate], {
@@ -86,10 +116,12 @@ process.exit(s.exit);\n`, { mode: 0o700 });
       assert.equal(processResult.status, 0, `${label}: ${processResult.stderr} ${processResult.stdout}`);
       assert.equal(result.status, 'complete'); assert.deepEqual(result.errors, []);
       assert.equal(result.artifacts.length, 1);
-      assert.equal(result.artifacts[0].digest, identity.digest);
+      assert.equal(result.artifacts[0].package, artifact.package);
+      assert.equal(result.artifacts[0].digest, artifact.digest);
+      assert.equal(result.artifacts[0].addonDigest, artifact.addonDigest);
       assert.equal(result.artifacts[0].sourceCommit, sourceCommit);
       assert.equal(result.artifacts[0].lockDigest, identity.lockDigest);
-      assert.deepEqual(readFileSync(fetched, 'utf8').trim().split('\n').map(JSON.parse), [url, sourceURL]);
+      assert.deepEqual(readFileSync(fetched, 'utf8').trim().split('\n').map(JSON.parse), [artifact.url, lockURL]);
     } else {
       assert.equal(processResult.status, 1, `${label} incorrectly passed: ${processResult.stdout}`);
       assert.equal(result.status, 'incomplete'); assert.ok(result.errors.length > 0, label);
@@ -150,5 +182,17 @@ process.exit(s.exit);\n`, { mode: 0o700 });
   run('unregistered native version cannot use candidate policy', { entry: { version: '9.9.9' }, error: /unknown native/ });
   run('unregistered native URL', { entry: { resolved: `${url}?different` }, error: /unknown native/ });
   run('unreviewed alternate native binding', { otherBinding: true, error: /unreviewed transport/ });
+  run('official wrapper audits its Apple Silicon addon with the upstream source lock', { stock: true, valid: true });
+  run('official wrapper cannot pass with its native addon missing', { stock: true, missingAddon: true, error: /missing Apple Silicon addon/ });
+  run('official native addon is checked against candidate npm integrity', { stock: true, entry: { integrity: 'sha512-invalid' }, error: /integrity/ });
+  run('official addon with a different source URL refuses', { stock: true, entry: { resolved: url }, error: /unknown native source/ });
+  run('official optional Linux package stays outside Apple Silicon coverage', { stock: true, otherPlatform: {}, valid: true });
+  run('npm negated metadata cannot hide a potentially installed addon', { stock: true,
+    otherPlatform: { os: ['!linux'], cpu: ['arm64'] }, error: /unreviewed transport addon/ });
+  run('patched alias verifies its standalone addon and fork source', { patched: true, valid: true });
+  run('patched alias rejects a different embedded addon digest', { patched: true,
+    identity: { addonDigest: `sha256:${'0'.repeat(64)}` }, error: /native addon digest/ });
+  run('patched alias cannot coexist with an upstream addon', { patched: true, duplicate: true, error: /additional transport binding/ });
+  run('patched alias refuses a different target', { patched: true, entry: { cpu: ['x64'] }, error: /unreviewed patched/ });
   console.log(`PASS: ${checks} actual native-helper cases with fake fetch/cargo/git; no real network or native release claim`);
 } finally { rmSync(scratch, { recursive: true, force: true }); }

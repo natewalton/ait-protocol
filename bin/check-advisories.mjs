@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export const WORKSPACES = ['plc', 'pds', 'appview', 'mcp']
+export const PATCHED_IROH = '@natewalton/iroh'
 const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical']
 const HIGH = new Set(['high', 'critical'])
 const trustedRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,6 +30,56 @@ export function loadPolicy(root) {
   return validatePolicy(JSON.parse(blocks[0][1]))
 }
 
+// The peer install supports Apple Silicon. The official wrapper's other
+// optional platform packages are lock entries, not the addon shipped here.
+export function nativeBindings(locks) {
+  const bindings = []
+  const official = '@number0/iroh'
+  const darwin = `${official}-darwin-arm64`
+  const legacy = '@natewalton/iroh-direct'
+  const aliasLocation = `node_modules/${official}`
+  const hasPatchedBinding = locks.appview.packages?.[aliasLocation]?.name === PATCHED_IROH
+  const positivePlatforms = values => Array.isArray(values) && values.length > 0 &&
+    values.every(value => typeof value === 'string' && /^[a-z0-9_]+$/.test(value) && value !== 'any')
+  for (const workspace of WORKSPACES) {
+    const packages = locks[workspace].packages || {}
+    const wrapper = packages[aliasLocation]
+    if (wrapper && wrapper.name !== PATCHED_IROH && (workspace !== 'appview' ||
+        !/^\d+\.\d+\.\d+$/.test(wrapper.version) ||
+        wrapper.resolved !== `https://registry.npmjs.org/${official}/-/iroh-${wrapper.version}.tgz` ||
+        wrapper.optionalDependencies?.[darwin] !== wrapper.version ||
+        !packages[`node_modules/${darwin}`])) fail(`${workspace}: unreviewed transport binding or missing Apple Silicon addon`)
+    for (const [location, entry] of Object.entries(packages)) {
+      const pkg = location.match(/(?:^|\/)node_modules\/(@(?:number0|natewalton)\/iroh(?:-[^/]+)?)$/)?.[1]
+      if (entry.name === PATCHED_IROH) {
+        const version = entry.version
+        if (workspace !== 'appview' || location !== aliasLocation ||
+            !/^\d+\.\d+\.\d+-ait\.\d+$/.test(version) ||
+            entry.resolved !== `https://github.com/natewalton/iroh-ffi/releases/download/iroh-v${version}/natewalton-iroh-${version}.tgz` ||
+            JSON.stringify(entry.os) !== '["darwin"]' || JSON.stringify(entry.cpu) !== '["arm64"]' ||
+            entry.dependencies || entry.optionalDependencies || entry.link || entry.optional) fail(`unreviewed patched transport binding: ${workspace}/${location}`)
+        bindings.push({ package: PATCHED_IROH, entry, location: `${workspace}/${location}` })
+        continue
+      }
+      if (!pkg) continue
+      if (hasPatchedBinding) fail(`unreviewed additional transport binding: ${workspace}/${location}`)
+      if (pkg === legacy) {
+        bindings.push({ package: pkg, entry, location: `${workspace}/${location}` })
+        continue
+      }
+      if (!wrapper || !pkg.startsWith(official) || location !== `node_modules/${pkg}`) fail(`unreviewed transport binding: ${workspace}/${location}`)
+      if (pkg === official) continue
+      if (wrapper.optionalDependencies?.[pkg] !== entry.version || entry.version !== wrapper.version ||
+          entry.optional !== true || !positivePlatforms(entry.os) || !positivePlatforms(entry.cpu)) fail(`unreviewed transport addon: ${workspace}/${location}`)
+      if (pkg === darwin) {
+        if (entry.os.length !== 1 || entry.os[0] !== 'darwin' || entry.cpu.length !== 1 || entry.cpu[0] !== 'arm64') fail('unexpected Iroh Apple Silicon addon platform')
+        bindings.push({ package: pkg, entry, location: `${workspace}/${location}` })
+      } else if (entry.os.includes('darwin') && entry.cpu.includes('arm64')) fail(`unexpected Iroh Apple Silicon addon: ${location}`)
+    }
+  }
+  return bindings
+}
+
 export function validatePolicy(policy) {
   if (!object(policy) || policy.schemaVersion !== 1 || !['supportedReleases', 'nativeArtifacts', 'embeddedComponents', 'dispositions'].every(k => Array.isArray(policy[k]))) fail('unsupported/incomplete security policy')
   const targets = new Map()
@@ -37,7 +88,8 @@ export function validatePolicy(policy) {
     if ([...targets.values()].some(x => x.commit === r.commit && x.exposure !== r.exposure)) fail('conflicting historical exposure')
     targets.set(r.tag, r)
   }
-  for (const a of policy.nativeArtifacts) if (!text(a.package) || !text(a.version) || !/^https:\/\//.test(a.url || '') || !digest(a.digest) || !commit(a.sourceCommit) || !/^https:\/\//.test(a.sourceRepo || '') || !digest(a.lockDigest) || !text(a.target)) fail('invalid native artifact policy')
+  for (const a of policy.nativeArtifacts) if (!text(a.package) || !text(a.version) || !/^https:\/\//.test(a.url || '') || !digest(a.digest) || !commit(a.sourceCommit) || !/^https:\/\//.test(a.sourceRepo || '') || !digest(a.lockDigest) || !text(a.target) ||
+      (a.package === PATCHED_IROH && !digest(a.addonDigest))) fail('invalid native artifact policy')
   for (const c of policy.embeddedComponents) if (!WORKSPACES.includes(c.workspace) || !relative(c.location) || !text(c.package) || !text(c.version) || !text(c.integrity) || !Array.isArray(c.regressions) || !c.regressions.length) fail('invalid embedded component coverage')
   const ids = new Set(), dispositionKeys = new Set()
   for (const d of policy.dispositions) {
@@ -361,13 +413,13 @@ export async function checkCandidate(root, options = {}) {
       native = JSON.parse(result.stdout)
       if (![0, 1].includes(result.status) || native.schemaVersion !== 1 || native.candidateCommit !== before.candidateCommit || !['complete', 'incomplete'].includes(native.status) || !Array.isArray(native.artifacts) || !Array.isArray(native.errors)) fail('invalid native audit result')
       if (result.status !== 0 || native.status !== 'complete' || native.errors.length) fail(`native coverage incomplete: ${native.errors.join('; ')}`)
-      const bindings = WORKSPACES.flatMap(w => Object.entries(before.locks[w].packages).filter(([location]) => location.endsWith('node_modules/@natewalton/iroh-direct')).map(([, p]) => p))
+      const bindings = nativeBindings(before.locks)
       if (bindings.length && !native.artifacts.length) fail('native coverage missing shipped binding')
       if (!bindings.length && native.artifacts.length) fail('unexpected native artifact')
-      for (const b of bindings) if (!native.artifacts.some(a => policy.nativeArtifacts.some(p => p.package === a.package && p.version === b.version && p.url === b.resolved && p.digest === a.digest && p.sourceCommit === a.sourceCommit && p.lockDigest === a.lockDigest))) fail('native coverage omitted a shipped binding identity')
+      for (const b of bindings) if (!native.artifacts.some(a => policy.nativeArtifacts.some(p => p.package === a.package && p.package === b.package && p.version === b.entry.version && p.url === b.entry.resolved && p.digest === a.digest && p.sourceCommit === a.sourceCommit && p.lockDigest === a.lockDigest && p.addonDigest === a.addonDigest))) fail('native coverage omitted a shipped binding identity')
       for (const a of native.artifacts) {
-        const expected = policy.nativeArtifacts.find(x => x.package === a.package && x.version === a.version && x.digest === a.digest && x.sourceCommit === a.sourceCommit && x.lockDigest === a.lockDigest)
-        if (!expected || !Array.isArray(a.findings) || !bindings.some(b => b.version === a.version && b.resolved === expected.url)) fail('native artifact/source identity mismatch')
+        const expected = policy.nativeArtifacts.find(x => x.package === a.package && x.version === a.version && x.digest === a.digest && x.sourceCommit === a.sourceCommit && x.lockDigest === a.lockDigest && x.addonDigest === a.addonDigest)
+        if (!expected || !Array.isArray(a.findings) || !bindings.some(b => b.package === a.package && b.entry.version === a.version && b.entry.resolved === expected.url)) fail('native artifact/source identity mismatch')
         for (const f of a.findings) {
           if (!text(f.id) || !text(f.package) || !text(f.version) || !text(f.path)) fail('incomplete native finding identity/path')
           const maintenance = ['unmaintained', 'notice', 'yanked'].includes(f.kind)

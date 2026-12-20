@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { PATCHED_IROH, WORKSPACES, nativeBindings } from './check-advisories.mjs';
 
 const trusted = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const result = { schemaVersion: 1, candidateCommit: '', status: 'incomplete', artifacts: [], errors: [] };
@@ -38,20 +39,13 @@ try {
   if (blocks.length !== 1) throw Error('expected one current security-policy block');
   const policy = JSON.parse(blocks[0][1]);
   if (policy.schemaVersion !== 1 || !Array.isArray(policy.nativeArtifacts)) throw Error('invalid current native policy');
-  const native = [];
-  for (const workspace of ['plc', 'pds', 'appview', 'mcp']) {
-    const lock = JSON.parse(readFileSync(join(candidate, workspace, 'package-lock.json')));
-    for (const [location, entry] of Object.entries(lock.packages || {})) {
-      if (!location.endsWith('node_modules/@natewalton/iroh-direct')) continue;
-      const identity = policy.nativeArtifacts.find(a => a.package === '@natewalton/iroh-direct' && a.version === entry.version && a.url === entry.resolved);
-      if (!identity) throw Error(`${workspace}/${location}: unknown native source/artifact identity`);
-      native.push({ identity, entry, location: `${workspace}/${location}` });
-    }
-    // A different native binding must be reviewed rather than silently omitted.
-    for (const location of Object.keys(lock.packages || {})) {
-      if (/node_modules\/(?:@number0\/iroh|@natewalton\/iroh-[^/]+)$/.test(location) && !location.endsWith('/iroh-direct')) throw Error(`unreviewed transport binding: ${workspace}/${location}`);
-    }
-  }
+  const locks = Object.fromEntries(WORKSPACES.map(workspace =>
+    [workspace, JSON.parse(readFileSync(join(candidate, workspace, 'package-lock.json')))]));
+  const native = nativeBindings(locks).map(({ package: name, entry, location }) => {
+    const identity = policy.nativeArtifacts.find(a => a.package === name && a.version === entry.version && a.url === entry.resolved);
+    if (!identity) throw Error(`${location}: unknown native source/artifact identity`);
+    return { identity, entry, location };
+  });
   if (native.length) scratch = mkdtempSync(join(tmpdir(), 'ait-native-audit-'));
   let auditTool = 'cargo-audit';
   if (native.length) {
@@ -69,11 +63,18 @@ try {
     }
   }
   for (const { identity: a, entry, location } of native) {
-    if (!/^sha256:[0-9a-f]{64}$/.test(a.digest) || !/^sha256:[0-9a-f]{64}$/.test(a.lockDigest) || !/^[0-9a-f]{40}$/.test(a.sourceCommit) || a.sourceRepo !== 'https://github.com/natewalton/iroh-ffi' || a.target !== 'aarch64-apple-darwin') throw Error('invalid native provenance policy');
+    const source = a.package === '@number0/iroh-darwin-arm64' ? 'n0-computer' : 'natewalton';
+    if (!/^sha256:[0-9a-f]{64}$/.test(a.digest) || !/^sha256:[0-9a-f]{64}$/.test(a.lockDigest) || !/^[0-9a-f]{40}$/.test(a.sourceCommit) || a.sourceRepo !== `https://github.com/${source}/iroh-ffi` || a.target !== 'aarch64-apple-darwin') throw Error('invalid native provenance policy');
     const archive = await download(a.url, 32 * 1024 * 1024);
     if (`sha256:${hash(archive)}` !== a.digest) throw Error('native package digest mismatch');
     if (entry.integrity !== `sha512-${hash(archive, 'sha512')}`) throw Error('candidate native lock integrity mismatch');
-    const sourceURL = `https://raw.githubusercontent.com/natewalton/iroh-ffi/${a.sourceCommit}/Cargo.lock`;
+    if (a.package === PATCHED_IROH) {
+      const archivePath = join(scratch, 'patched-iroh.tgz');
+      writeFileSync(archivePath, archive);
+      const addon = run('tar', ['-xOzf', archivePath, 'package/iroh.darwin-arm64.node'], { encoding: 'buffer' });
+      if (addon.status !== 0 || `sha256:${hash(addon.stdout)}` !== a.addonDigest) throw Error('audited native addon digest mismatch');
+    }
+    const sourceURL = `https://raw.githubusercontent.com/${source}/iroh-ffi/${a.sourceCommit}/Cargo.lock`;
     const lockBytes = await download(sourceURL, 4 * 1024 * 1024);
     if (`sha256:${hash(lockBytes)}` !== a.lockDigest) throw Error('native source lock digest mismatch');
     const lockedPackages = [...lockBytes.toString('utf8').matchAll(/^\[\[package\]\]\s*$/gm)].length;
@@ -115,7 +116,7 @@ try {
       if (!Array.isArray(warnings)) throw Error('invalid native warnings');
       for (const v of warnings) add(v, kind);
     }
-    result.artifacts.push({ package: a.package, version: a.version, digest: a.digest, sourceCommit: a.sourceCommit, lockDigest: a.lockDigest, target: a.target, coverage: 'entire immutable workspace lock; no target/feature exclusions', databaseCommit: report.database['last-commit'], databaseCommitTime: report.database['last-updated'], checkedAt: new Date().toISOString(), dependencies: report.lockfile['dependency-count'], findings });
+    result.artifacts.push({ package: a.package, version: a.version, digest: a.digest, addonDigest: a.addonDigest, sourceCommit: a.sourceCommit, lockDigest: a.lockDigest, target: a.target, coverage: 'entire immutable workspace lock; no target/feature exclusions', databaseCommit: report.database['last-commit'], databaseCommitTime: report.database['last-updated'], checkedAt: new Date().toISOString(), dependencies: report.lockfile['dependency-count'], findings });
   }
   result.status = 'complete';
 } catch (error) {

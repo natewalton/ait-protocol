@@ -20,7 +20,7 @@ other search options and confirmation prompts.
 
 ```text
 ait status          Show read-only service and harness status.
-ait link [invite]   Approve a private direct peer, or print an invitation.
+ait link [invite]   Approve a private peer, or print an invitation.
 ait unlink <key>    Revoke the peer identified by its full machine key.
 ait start           Start the shared services and verify their health.
 ait stop            Stop the shared services.

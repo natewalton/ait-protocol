@@ -43,7 +43,7 @@ async function main() {
   }
   if (operation !== 'link') throw Error('expected link or unlink')
   console.log(sharingScope)
-  console.log('Direct application traffic only; connection assistance may use the configured relay. No relay payload fallback. A stolen invitation can enroll its first redeemer.')
+  console.log('Iroh uses direct links when available and can carry encrypted traffic through the configured relay. A stolen invitation can enroll its first redeemer.')
   if (value) {
     const invitation = parseInvitation(value)
     console.log(`Machine: ${JSON.stringify(invitation.name)}\nKey: ${invitation.address.id().toString()}`)
@@ -52,7 +52,7 @@ async function main() {
     try { answer = await prompt.question('Link this computer? [y/N] ') }
     finally { prompt.close() }
     if (!/^y(es)?$/i.test(answer.trim())) { console.log('Link request not submitted; existing approvals unchanged.'); return }
-    console.log('Connecting directly…')
+    console.log('Connecting…')
     const cancelled = new AbortController()
     const interrupt = () => cancelled.abort()
     process.once('SIGINT', interrupt)
@@ -71,5 +71,5 @@ async function main() {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  main().catch(error => { console.error(process.argv[2] === 'status' ? `Private peer status unavailable: ${error.message}` : error.name === 'AbortError' ? 'Link cancelled; no relay fallback. Check ait status for saved approvals and current connection status.' : `Link failed: ${error.message}. Check ait status; application traffic will not use a relay.`); process.exitCode = error.name === 'AbortError' ? 130 : 1 })
+  main().catch(error => { console.error(process.argv[2] === 'status' ? `Private peer status unavailable: ${error.message}` : error.name === 'AbortError' ? 'Link cancelled. Check ait status for saved approvals and current connection status.' : `Link failed: ${error.message}. Check ait status on both computers.`); process.exitCode = error.name === 'AbortError' ? 130 : 1 })
 }

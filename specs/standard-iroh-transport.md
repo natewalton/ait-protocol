@@ -1,7 +1,7 @@
 # Link AIT peers when direct UDP is blocked
 
-Status: relay and direct journeys passed in isolation. Release blocked by the
-official binding's dependency audit.
+Status: direct and relay journeys passed with the patched binding in isolation.
+Package publication and the combined peer release gate are pending.
 Date: 2026-12-19
 
 ## Why
@@ -14,7 +14,11 @@ over Iroh's encrypted relay.
 
 ## The proposed work
 
-Use the official `@number0/iroh` binding. AIT accepts an authenticated open
+Use upstream Iroh with patched dependencies and a standalone Apple Silicon
+Node package from the Iroh fork. Keep AppView’s `@number0/iroh` import key
+through the exact npm lock alias. Its loader requires the one bundled native
+file, which rules out selecting a different addon through environment settings
+or a registry fallback. AIT accepts an authenticated open
 connection over either route. Iroh can move traffic to a direct path when one
 is available. Keep the existing relay URL and `APPVIEW_PEER_RELAY` override,
 including the empty value for installations that deliberately disable relays.
@@ -36,9 +40,10 @@ connection as Linked. Repository indexing remains a separate status.
 - Peer and startup tests (3). `appview/scripts/peer-link-test.mjs`,
   `appview/scripts/peer-lifecycle-test.mjs`,
   `appview/scripts/startup-readiness-test.mjs`.
-- CI and dependency audit (7). `bin/candidate-suite.sh`,
+- CI and dependency audit (8). `bin/candidate-suite.sh`,
   `bin/security-workflow-test.mjs`, `bin/check-advisories.mjs`,
   `bin/check-native-advisories.mjs`, `bin/check-native-advisories-test.mjs`,
+  `bin/iroh-macos-artifact-test.mjs`,
   `pds/scripts/default-mail-scope-test.mjs`, `docs/security.md`.
 - Operator and design documentation (7). `ait`, `README.md`,
   `appview/.env.example`, `docs/architecture.md`, `docs/reference.md`,
@@ -57,9 +62,10 @@ The second run requires successful `ait link`, history replay, live MCP
 mentions and replies both ways, and sync after reopening a saved link whose older ticket only advertised UDP.
 The existing pending-connect cancellation and timeout tests still run.
 
-`node bin/check-native-advisories-test.mjs` requires an exact Apple Silicon
-addon, its npm integrity, and the upstream Cargo lock. Historical fork artifacts
-remain subject to their existing coverage.
+`node bin/check-native-advisories-test.mjs` verifies the pinned tarball, npm
+integrity, embedded addon hash and exact fork Cargo.lock. The candidate-bound
+artifact regression checks the file Node actually loaded. Historical artifacts
+retain full lock coverage.
 
 ## Sequencing or rollout
 
@@ -67,12 +73,12 @@ Update both Macs to a peer release that contains this change before testing
 relay-only links. Published peer.12 still requires a direct path. The public
 development relay has no uptime guarantee.
 
-On December 19, a full Cargo audit of the official 1.2.0 release found seven
-vulnerability findings. Four are already addressed by the existing peer
-artifact. The native release gate also reports unscored unsoundness findings.
-The artifact identity entry records provenance and leaves those findings open
-under the existing release policy. This peer baseline also has expired npm
-advisory decisions.
+The official 1.2.0 lockfile has unscored security findings. The fork applies
+published dependency fixes and disables Postcard’s unused default
+`heapless-cas` feature. The full replacement lockfile audit reports zero
+vulnerabilities and zero unsoundness findings, with two maintenance notices.
+Both notices remain visible in the gate. Verify the exact artifact, review the
+notice decisions and current npm acceptances, then run the normal peer gates.
 
 ## What was rejected
 

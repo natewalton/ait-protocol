@@ -525,6 +525,13 @@ Registry evidence: [PDS 0.5.64](https://www.npmjs.com/package/@atproto/pds/v/0.5
 [Minimatch 9.0.9](https://www.npmjs.com/package/minimatch/v/9.0.9).
 The exact-candidate release audit repeats the evidence checks before publication.
 
+The proposed peer.13 transport package uses the upstream Iroh bindings with
+patched dependencies. Its Apple Silicon-only loader resolves one bundled
+native file. The gate checks its archive integrity, embedded binary hash,
+immutable source lock and the file the candidate loads. The full RustSec
+scan still includes the `basic-toml` and `chrono` maintenance notices. Neither
+crate is in the Apple Silicon Node addon's normal or build dependency graph.
+
 <!-- security-policy -->
 ```json
 {
@@ -572,6 +579,17 @@ The exact-candidate release audit repeats the evidence checks before publication
     }
   ],
   "nativeArtifacts": [
+    {
+      "package": "@natewalton/iroh",
+      "version": "1.2.0-ait.0",
+      "url": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-v1.2.0-ait.0/natewalton-iroh-1.2.0-ait.0.tgz",
+      "digest": "sha256:b53e730431a50af8b2a263c6c5d11ec7387847d87eea01964233025877c6ce2c",
+      "addonDigest": "sha256:e19fd2bbd6778cd7d24a29b8a355633a5f679677f1e169532793379e9c911282",
+      "sourceCommit": "683696fa82584838a0a1276f4750e441e1818396",
+      "sourceRepo": "https://github.com/natewalton/iroh-ffi",
+      "lockDigest": "sha256:d4da4ee8b5d80897688dc56581365ee03fb32ffbc3986626106593987ffba11a",
+      "target": "aarch64-apple-darwin"
+    },
     {
       "package": "@number0/iroh-darwin-arm64",
       "version": "1.2.0",

@@ -32,6 +32,10 @@ try {
   const helper = path.join(trusted, 'bin/check-native-advisories.mjs');
   copyFileSync(path.join(root, 'bin/check-native-advisories.mjs'), helper);
   copyFileSync(path.join(root, 'bin/check-advisories.mjs'), path.join(trusted, 'bin/check-advisories.mjs'));
+  mkdirSync(path.join(scratch, 'package'));
+  const addonBytes = Buffer.from('fixture addon bytes, never loaded');
+  writeFileSync(path.join(scratch, 'package/iroh.darwin-arm64.node'), addonBytes);
+  const patchedArchive = spawnSync('tar', ['-czf', '-', '-C', scratch, 'package/iroh.darwin-arm64.node']).stdout;
   const state = path.join(scratch, 'state.json'), downloads = path.join(scratch, 'downloads.json');
   const fetched = path.join(scratch, 'fetched.jsonl');
   const preload = path.join(scratch, 'fetch-fixture.mjs');
@@ -63,6 +67,9 @@ process.exit(s.exit);\n`, { mode: 0o700 });
     const artifact = options.stock ? { ...identity, package: addon, version: '1.2.0',
       url: `https://registry.npmjs.org/${addon}/-/iroh-darwin-arm64-1.2.0.tgz`,
       sourceRepo: 'https://github.com/n0-computer/iroh-ffi',
+    } : options.patched ? { ...identity, package: '@natewalton/iroh', version: '1.2.0-ait.0',
+      url: 'https://github.com/natewalton/iroh-ffi/releases/download/iroh-v1.2.0-ait.0/natewalton-iroh-1.2.0-ait.0.tgz',
+      digest: `sha256:${sha(patchedArchive)}`, addonDigest: `sha256:${sha(addonBytes)}`,
     } : identity;
     const lockURL = options.stock ? sourceURL.replace('natewalton', 'n0-computer') : sourceURL;
     const policy = { schemaVersion: 1, nativeArtifacts: [{ ...artifact, ...options.identity }] };
@@ -84,12 +91,16 @@ process.exit(s.exit);\n`, { mode: 0o700 });
           packages[`node_modules/${linux}`] = { version: artifact.version, optional: true,
             os: ['linux'], cpu: ['x64'], ...options.otherPlatform };
         }
+      } else if (workspace === 'appview' && options.patched) {
+        packages[`node_modules/${stock}`] = { name: artifact.package, version: artifact.version, resolved: artifact.url,
+          integrity: `sha512-${sha(patchedArchive, 'sha512')}`, os: ['darwin'], cpu: ['arm64'], ...options.entry };
+        if (options.duplicate) packages[`node_modules/${addon}`] = { ...entry };
       } else if (workspace === 'appview') packages['node_modules/@natewalton/iroh-direct'] = { ...entry, ...options.entry };
       if (workspace === 'mcp' && options.duplicate) packages['node_modules/@natewalton/iroh-direct'] = { ...entry, integrity: 'sha512-invalid' };
       if (workspace === 'pds' && options.otherBinding) packages['node_modules/@number0/iroh'] = { version: '1.2.0' };
       writeFileSync(path.join(candidate, workspace, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }));
     }
-    writeFileSync(downloads, JSON.stringify({ [artifact.url]: (options.packageBytes || packageBytes).toString('base64'),
+    writeFileSync(downloads, JSON.stringify({ [artifact.url]: (options.packageBytes || (options.patched ? patchedArchive : packageBytes)).toString('base64'),
       [lockURL]: (options.lockBytes || lockBytes).toString('base64') }));
     writeFileSync(fetched, '');
     writeFileSync(state, JSON.stringify({ report: options.report ?? baseReport(), exit: options.exit ?? 0 }));
@@ -106,7 +117,8 @@ process.exit(s.exit);\n`, { mode: 0o700 });
       assert.equal(result.status, 'complete'); assert.deepEqual(result.errors, []);
       assert.equal(result.artifacts.length, 1);
       assert.equal(result.artifacts[0].package, artifact.package);
-      assert.equal(result.artifacts[0].digest, identity.digest);
+      assert.equal(result.artifacts[0].digest, artifact.digest);
+      assert.equal(result.artifacts[0].addonDigest, artifact.addonDigest);
       assert.equal(result.artifacts[0].sourceCommit, sourceCommit);
       assert.equal(result.artifacts[0].lockDigest, identity.lockDigest);
       assert.deepEqual(readFileSync(fetched, 'utf8').trim().split('\n').map(JSON.parse), [artifact.url, lockURL]);
@@ -177,5 +189,10 @@ process.exit(s.exit);\n`, { mode: 0o700 });
   run('official optional Linux package stays outside Apple Silicon coverage', { stock: true, otherPlatform: {}, valid: true });
   run('npm negated metadata cannot hide a potentially installed addon', { stock: true,
     otherPlatform: { os: ['!linux'], cpu: ['arm64'] }, error: /unreviewed transport addon/ });
+  run('patched alias verifies its standalone addon and fork source', { patched: true, valid: true });
+  run('patched alias rejects a different embedded addon digest', { patched: true,
+    identity: { addonDigest: `sha256:${'0'.repeat(64)}` }, error: /native addon digest/ });
+  run('patched alias cannot coexist with an upstream addon', { patched: true, duplicate: true, error: /additional transport binding/ });
+  run('patched alias refuses a different target', { patched: true, entry: { cpu: ['x64'] }, error: /unreviewed patched/ });
   console.log(`PASS: ${checks} actual native-helper cases with fake fetch/cargo/git; no real network or native release claim`);
 } finally { rmSync(scratch, { recursive: true, force: true }); }

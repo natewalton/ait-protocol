@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { WORKSPACES, nativeBindings } from './check-advisories.mjs';
+import { PATCHED_IROH, WORKSPACES, nativeBindings } from './check-advisories.mjs';
 
 const trusted = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const result = { schemaVersion: 1, candidateCommit: '', status: 'incomplete', artifacts: [], errors: [] };
@@ -68,6 +68,12 @@ try {
     const archive = await download(a.url, 32 * 1024 * 1024);
     if (`sha256:${hash(archive)}` !== a.digest) throw Error('native package digest mismatch');
     if (entry.integrity !== `sha512-${hash(archive, 'sha512')}`) throw Error('candidate native lock integrity mismatch');
+    if (a.package === PATCHED_IROH) {
+      const archivePath = join(scratch, 'patched-iroh.tgz');
+      writeFileSync(archivePath, archive);
+      const addon = run('tar', ['-xOzf', archivePath, 'package/iroh.darwin-arm64.node'], { encoding: 'buffer' });
+      if (addon.status !== 0 || `sha256:${hash(addon.stdout)}` !== a.addonDigest) throw Error('audited native addon digest mismatch');
+    }
     const sourceURL = `https://raw.githubusercontent.com/${source}/iroh-ffi/${a.sourceCommit}/Cargo.lock`;
     const lockBytes = await download(sourceURL, 4 * 1024 * 1024);
     if (`sha256:${hash(lockBytes)}` !== a.lockDigest) throw Error('native source lock digest mismatch');
@@ -110,7 +116,7 @@ try {
       if (!Array.isArray(warnings)) throw Error('invalid native warnings');
       for (const v of warnings) add(v, kind);
     }
-    result.artifacts.push({ package: a.package, version: a.version, digest: a.digest, sourceCommit: a.sourceCommit, lockDigest: a.lockDigest, target: a.target, coverage: 'entire immutable workspace lock; no target/feature exclusions', databaseCommit: report.database['last-commit'], databaseCommitTime: report.database['last-updated'], checkedAt: new Date().toISOString(), dependencies: report.lockfile['dependency-count'], findings });
+    result.artifacts.push({ package: a.package, version: a.version, digest: a.digest, addonDigest: a.addonDigest, sourceCommit: a.sourceCommit, lockDigest: a.lockDigest, target: a.target, coverage: 'entire immutable workspace lock; no target/feature exclusions', databaseCommit: report.database['last-commit'], databaseCommitTime: report.database['last-updated'], checkedAt: new Date().toISOString(), dependencies: report.lockfile['dependency-count'], findings });
   }
   result.status = 'complete';
 } catch (error) {

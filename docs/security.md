@@ -525,12 +525,14 @@ Registry evidence: [PDS 0.5.64](https://www.npmjs.com/package/@atproto/pds/v/0.5
 [Minimatch 9.0.9](https://www.npmjs.com/package/minimatch/v/9.0.9).
 The exact-candidate release audit repeats the evidence checks before publication.
 
-The proposed peer.13 transport package uses the upstream Iroh bindings with
+The peer.13 transport package uses the upstream Iroh bindings with
 patched dependencies. Its Apple Silicon-only loader resolves one bundled
 native file. The gate checks its archive integrity, embedded binary hash,
 immutable source lock and the file the candidate loads. The full RustSec
 scan still includes the `basic-toml` and `chrono` maintenance notices. Neither
 crate is in the Apple Silicon Node addon's normal or build dependency graph.
+
+Nate approved the exact peer.13 tree `sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f` on December 20, 2026. The five Nodemailer and one MCP Zod decisions keep their reviewed scope and January 19 expiry. The two Rust maintenance notices are non-applicable to the reviewed Apple Silicon addon. @ait-skills-dev independently verified the exposure and target build graph.
 
 <!-- security-policy -->
 ```json
@@ -651,6 +653,76 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
     }
   ],
   "dispositions": [
+    {
+      "id": "rust-RUSTSEC-2026-0374-iroh-1.2.0-ait.0",
+      "ecosystem": "rust",
+      "workspace": "appview",
+      "package": "basic-toml",
+      "version": "0.1.10",
+      "advisory": "RUSTSEC-2026-0374",
+      "reviewedSeverity": "info",
+      "advisoryStatus": "active",
+      "advisoryRevision": "sha256:05c547d6e39cb0765cc96067f88cb8ab55a4b5335a98ecf7f6a67a3a0be27e9e",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
+      "reason": "The full workspace lock includes this build dependency of the Swift/Kotlin binding generator. It is absent from the arm64 Node binding’s normal and build dependency graph. The regression binds this finding to the reviewed loaded addon and the gate retains the full source lock audit.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "appview/node_modules/@number0/iroh/Cargo.lock:basic-toml@0.1.10",
+          "dependencyFingerprint": "sha256:f8b707b4d68c41b392915cee86a03419095420c2ccd8eeefec5ecb96295ad214"
+        }
+      ],
+      "evidence": [
+        "https://rustsec.org/advisories/RUSTSEC-2026-0374.html",
+        "https://github.com/natewalton/iroh-ffi/blob/683696fa82584838a0a1276f4750e441e1818396/Cargo.lock"
+      ],
+      "regressions": [
+        {
+          "path": "bin/iroh-macos-artifact-test.mjs",
+          "check": "patched-iroh-macos-artifact"
+        }
+      ]
+    },
+    {
+      "id": "rust-RUSTSEC-2026-0543-iroh-1.2.0-ait.0",
+      "ecosystem": "rust",
+      "workspace": "appview",
+      "package": "chrono",
+      "version": "0.4.45",
+      "advisory": "RUSTSEC-2026-0543",
+      "reviewedSeverity": "info",
+      "advisoryStatus": "active",
+      "advisoryRevision": "sha256:2ada3351db1564cef8838727c525cfbd15a69929045bb06d9de75f95666de2e4",
+      "decision": "non-applicable",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
+      "reason": "The full workspace lock includes this target-specific dependency. It is absent from the arm64 Node binding’s normal and build dependency graph. The regression binds this finding to the reviewed loaded addon and the gate retains the full source lock audit.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
+        {
+          "path": "appview/node_modules/@number0/iroh/Cargo.lock:chrono@0.4.45",
+          "dependencyFingerprint": "sha256:a4968142cf82d02f40822f179a6dba05e6bf915655ecddf729c28f88eb75cc9b"
+        }
+      ],
+      "evidence": [
+        "https://rustsec.org/advisories/RUSTSEC-2026-0543.html",
+        "https://github.com/natewalton/iroh-ffi/blob/683696fa82584838a0a1276f4750e441e1818396/Cargo.lock"
+      ],
+      "regressions": [
+        {
+          "path": "bin/iroh-macos-artifact-test.mjs",
+          "check": "patched-iroh-macos-artifact"
+        }
+      ]
+    },
     {
       "id": "plc-zod-GHSA-mrhx-c7xc-m3w5",
       "workspace": "plc",
@@ -1170,7 +1242,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1216,7 +1288,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1336,7 +1408,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1493,7 +1565,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -1539,7 +1611,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",
@@ -2000,7 +2072,7 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
+        "candidateTree": "sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
         "reviewer": "Independent Codex dependency review",
         "upstreamCheckedOn": "2026-12-20",

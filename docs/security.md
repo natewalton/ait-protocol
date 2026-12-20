@@ -534,6 +534,12 @@ crate is in the Apple Silicon Node addon's normal or build dependency graph.
 
 Nate approved the exact peer.13 tree `sha256:445c91f8c38277bc22cdf9c336bcaa80251f46d47e32bbce03fd175487d59e0f` on December 20, 2026. The five Nodemailer and one MCP Zod decisions keep their reviewed scope and January 19 expiry. The two Rust maintenance notices are non-applicable to the reviewed Apple Silicon addon. @ait-skills-dev independently verified the exposure and target build graph.
 
+GitHub Security rejected the first fork artifact because `pin-project-lite`
+0.2.17 was yanked. The replacement also moves the three yanked Serde 1.0.229
+packages to 1.0.230. A live crates.io index sweep verified all 432 registry
+entries and their checksums against the replacement lock. No entries were yanked.
+The first immutable package remains available for historical verification.
+
 <!-- security-policy -->
 ```json
 {
@@ -581,6 +587,17 @@ Nate approved the exact peer.13 tree `sha256:445c91f8c38277bc22cdf9c336bcaa80251
     }
   ],
   "nativeArtifacts": [
+    {
+      "package": "@natewalton/iroh",
+      "version": "1.2.0-ait.1",
+      "url": "https://github.com/natewalton/iroh-ffi/releases/download/iroh-v1.2.0-ait.1/natewalton-iroh-1.2.0-ait.1.tgz",
+      "digest": "sha256:fd0ae6ee9fd24530bf5dc7e136372d39b576481061ade4e406e41027a3831da0",
+      "addonDigest": "sha256:266d49de0248783f9b6880f09e0fcfbbef1499c4bcba930c5a344b7922341593",
+      "sourceCommit": "1a68b17b06d0c6521ab6ca35cf44d30a64d8b5f5",
+      "sourceRepo": "https://github.com/natewalton/iroh-ffi",
+      "lockDigest": "sha256:53e4ff6af2e104732d92b438e976e56150ea2db5d2b5f520132cb86a33991a90",
+      "target": "aarch64-apple-darwin"
+    },
     {
       "package": "@natewalton/iroh",
       "version": "1.2.0-ait.0",

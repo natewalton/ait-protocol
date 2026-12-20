@@ -163,8 +163,8 @@ These decisions do not claim fixes or authorize unsupported dependency changes.
 
 The two telemetry findings are **non-applicable to the reviewed PDS graph**:
 Glob GHSA-3g3m-2fjr-6pw4 and Minimatch GHSA-g3hv-75wg-m249. They remain
-scanner findings, not patched packages. The active decisions are in the single
-policy register below, expire December 10, and require a current source check.
+scanner findings. The initial decisions expired December 10. The later peer.13
+review and policy register appear below.
 
 The sole declared chain is PDS telemetry → GCP detector → gcp-metadata 8.1.4
 → Gaxios 7.1.3 → Rimraf 5.0.10 → Glob 10.5.0 → Minimatch 9.0.9. Gaxios's
@@ -180,8 +180,7 @@ trees against the reviewed artifact. Changed runtime source, added runtime
 files and a new declared parent each fail a negative control. No vulnerability
 reproduction, runtime workaround, override or new gate mechanism is added.
 
-Fresh registry review found no supported update that removes this chain:
-latest PDS 0.5.61 still uses telemetry 0.5.0; the latest GCP detector still
+On November 19, PDS 0.5.61 still used telemetry 0.5.0; the latest GCP detector still
 requires gcp-metadata ^8, whose newest 8.1.4 pins Gaxios 7.1.3 exactly.
 Newer Gaxios releases remove Rimraf but cannot replace that exact pin.
 Recheck upstream at the next release attempt, before renewal, and November 26
@@ -494,6 +493,38 @@ risks; this does not invent a CVSS severity for native vulnerabilities. Unknown 
 the advisory record, and native component fingerprints bind the package digest,
 source commit, source-lock digest and exact crate path/version.
 
+### Peer.13 advisory renewal (2026-12-20)
+
+Nate approved renewing these decisions after confirming that the current supported
+dependency ranges provide no fix. The 31 npm decisions below cover 34 affected
+paths in the local and approved-peer configuration and expire **January 19, 2027**.
+The six upstream High acceptances bind to the reviewed peer.13 candidate tree.
+The default mail decisions cover the managed JSON setup. Custom and moderation
+SMTP are outside that scope. Current GitHub advisory revisions and severities
+match the reviewed records. The December 18, 2026 CISA KEV catalog has no match
+for the CVEs associated with these six accepted High findings.
+
+- Zod 3.25.76 and Nodemailer 6.10.1 are the latest versions in the consumers'
+  supported major ranges. Latest PDS still declares Zod 3 and Nodemailer 6.
+  Latest API, common-web, Lexicon, and XRPC still use Zod 3.
+- The published PLC server requires Kysely `^0.23.4`. The fix starts in 0.28.14.
+  AIT's regression verifies the supported PostgreSQL and SQLite dialects.
+- The telemetry dependency uses Rimraf 5, whose Glob 10 in turn uses Minimatch
+  9. Latest Glob 10.5.0 and Minimatch 9.0.9 remain affected. A scratch resolution
+  of PDS 0.5.64 retains both dependencies. PDS 0.5.68 removes the chain and
+  raises the Node 24 minimum to 24.11.1. Adopting it requires a deliberate
+  change to the supported Node floor and an existing-account compatibility
+  check. The production telemetry exclusion regression passed on this candidate.
+- The peer ingress and default mail scope regressions passed. Iroh's official
+  native package requires its own passing RustSec check before release.
+
+Registry evidence: [PDS 0.5.64](https://www.npmjs.com/package/@atproto/pds/v/0.5.64),
+[PDS 0.5.68](https://www.npmjs.com/package/@atproto/pds/v/0.5.68),
+[PLC server](https://www.npmjs.com/package/@did-plc/server),
+[Glob 10.5.0](https://www.npmjs.com/package/glob/v/10.5.0),
+[Minimatch 9.0.9](https://www.npmjs.com/package/minimatch/v/9.0.9).
+The exact-candidate release audit repeats the evidence checks before publication.
+
 <!-- security-policy -->
 ```json
 {
@@ -611,8 +642,8 @@ source commit, source-lock digest and exact crate path/version.
       "reviewedSeverity": "high",
       "decision": "mitigated",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-10",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The CVE is rejected while the GHSA remains active. Actual supported PLC/PDS, peer and MCP ingress fixtures validate decoded byte/work limits, retained memory, malformed-input non-admission and subsequent permitted operations. CBOR/CAR work is checked before materialization; protocol framing violations close only their offending connection. This is mitigation within the documented resource envelope, not a zero-warning claim.",
       "exposures": [
         "local-and-approved-peer"
@@ -646,8 +677,8 @@ source commit, source-lock digest and exact crate path/version.
       "reviewedSeverity": "high",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-10",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The actual bundled PLC compiler/constructor is PostgreSQL and the actual PDS constructor is SQLite. Candidate-bound dialect/literal regressions verify those paths; this advisory requires MySQL string-literal escaping. A newly introduced vulnerable dialect invalidates this decision.",
       "exposures": [
         "local-and-approved-peer"
@@ -680,8 +711,8 @@ source commit, source-lock digest and exact crate path/version.
       "reviewedSeverity": "high",
       "decision": "mitigated",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-15",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The CVE is rejected while the GHSA remains active. Actual supported PLC/PDS, peer and MCP ingress fixtures validate decoded byte/work limits, retained memory, malformed-input non-admission and subsequent permitted operations. CBOR/CAR work is checked before materialization; protocol framing violations close only their offending connection. This is mitigation within the documented resource envelope, not a zero-warning claim.",
       "exposures": [
         "local-and-approved-peer"
@@ -725,7 +756,38 @@ source commit, source-lock digest and exact crate path/version.
         {
           "path": "node_modules/zod",
           "dependencyFingerprint": "sha256:cd148c67f4a2c73ca995901f4363e05522bf44da17fcae744fdcbf5eaf43e2e7"
-        },
+        }
+      ],
+      "evidence": [
+        "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+        "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2023/54xxx/CVE-2023-54404.json"
+      ],
+      "regressions": [
+        {
+          "path": "bin/security-input-test.mjs",
+          "check": "zod-ingress"
+        }
+      ],
+      "ecosystem": "npm",
+      "advisoryStatus": "active",
+      "advisoryRevision": "2026-10-23T18:26:52Z"
+    },
+    {
+      "id": "appview-zod-GHSA-mrhx-c7xc-m3w5-peer13",
+      "workspace": "appview",
+      "package": "zod",
+      "version": "3.25.76",
+      "advisory": "GHSA-mrhx-c7xc-m3w5",
+      "reviewedSeverity": "high",
+      "decision": "mitigated",
+      "owner": "@natewalton",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
+      "reason": "The CVE is rejected while the GHSA remains active. Actual supported PLC/PDS, peer and MCP ingress fixtures validate decoded byte/work limits, retained memory, malformed-input non-admission and subsequent permitted operations. CBOR/CAR work is checked before materialization; protocol framing violations close only their offending connection. This is mitigation within the documented resource envelope, not a zero-warning claim.",
+      "exposures": [
+        "local-and-approved-peer"
+      ],
+      "components": [
         {
           "path": "node_modules/zod",
           "dependencyFingerprint": "sha256:5c8c0be20b4c3f09f24e800e34d0fb29f3667bf2d696d615107634cf0810b798"
@@ -881,8 +943,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -918,8 +980,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -955,8 +1017,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -992,8 +1054,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1029,8 +1091,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1066,8 +1128,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1090,13 +1152,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: PDS 0.5.64 still requires Nodemailer ^6.8.0. No supported upstream mail fix was available.",
-        "exposureComparison": "The peer.4 audit used unsupported mail majors. Restoring supported versions is mandatory. Reviewed scope is default JSON/loopback/generated accounts; recipient parsing and the direct file/URL defect are explicitly retained risks. SMTP is outside approval. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Current GitHub metadata reviewed for this finding and known inputs traced. KEV is freshly checked by the gate. Absence from KEV does not establish safety. Known resource/file risks remain disclosed."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published PDS 0.5.64 and 0.7.2 still require Nodemailer ^6.8.0. 6.10.1 is the latest published 6.x; the fixes require versions outside that range.",
+        "exposureComparison": "The peer review covers managed default JSON mail only. The relay carries the same encrypted, approved peer streams. Peer HTTP uses the existing read routes; account mail endpoints are outside those routes. The PDS, mail configuration, and Nodemailer paths retain the reviewed scope. Operator SMTP and moderation SMTP remain excluded. The exact-candidate mail scope regression passed.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
@@ -1112,8 +1174,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1136,13 +1198,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: PDS 0.5.64 still requires Nodemailer ^6.8.0. No supported upstream mail fix was available.",
-        "exposureComparison": "The peer.4 audit used unsupported mail majors. Restoring supported versions is mandatory. Reviewed scope is default JSON/loopback/generated accounts; recipient parsing and the direct file/URL defect are explicitly retained risks. SMTP is outside approval. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Current GitHub metadata reviewed for this finding and known inputs traced. KEV is freshly checked by the gate. Absence from KEV does not establish safety. Known resource/file risks remain disclosed."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published PDS 0.5.64 and 0.7.2 still require Nodemailer ^6.8.0. 6.10.1 is the latest published 6.x; the fixes require versions outside that range.",
+        "exposureComparison": "The peer review covers managed default JSON mail only. The relay carries the same encrypted, approved peer streams. Peer HTTP uses the existing read routes; account mail endpoints are outside those routes. The PDS, mail configuration, and Nodemailer paths retain the reviewed scope. Operator SMTP and moderation SMTP remain excluded. The exact-candidate mail scope regression passed.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
@@ -1158,8 +1220,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1195,8 +1257,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1232,8 +1294,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1256,13 +1318,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: PDS 0.5.64 still requires Nodemailer ^6.8.0. No supported upstream mail fix was available.",
-        "exposureComparison": "The peer.4 audit used unsupported mail majors. Restoring supported versions is mandatory. Reviewed scope is default JSON/loopback/generated accounts; recipient parsing and the direct file/URL defect are explicitly retained risks. SMTP is outside approval. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Current GitHub metadata reviewed for this finding and known inputs traced. KEV is freshly checked by the gate. Absence from KEV does not establish safety. Known resource/file risks remain disclosed."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published PDS 0.5.64 and 0.7.2 still require Nodemailer ^6.8.0. 6.10.1 is the latest published 6.x; the fixes require versions outside that range.",
+        "exposureComparison": "The peer review covers managed default JSON mail only. The relay carries the same encrypted, approved peer streams. Peer HTTP uses the existing read routes; account mail endpoints are outside those routes. The PDS, mail configuration, and Nodemailer paths retain the reviewed scope. Operator SMTP and moderation SMTP remain excluded. The exact-candidate mail scope regression passed.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
@@ -1278,8 +1340,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1315,8 +1377,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1352,8 +1414,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1389,8 +1451,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1413,13 +1475,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: PDS 0.5.64 still requires Nodemailer ^6.8.0. No supported upstream mail fix was available.",
-        "exposureComparison": "The peer.4 audit used unsupported mail majors. Restoring supported versions is mandatory. Reviewed scope is default JSON/loopback/generated accounts; recipient parsing and the direct file/URL defect are explicitly retained risks. SMTP is outside approval. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Current GitHub metadata reviewed for this finding and known inputs traced. KEV is freshly checked by the gate. Absence from KEV does not establish safety. Known resource/file risks remain disclosed."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published PDS 0.5.64 and 0.7.2 still require Nodemailer ^6.8.0. 6.10.1 is the latest published 6.x; the fixes require versions outside that range.",
+        "exposureComparison": "The peer review covers managed default JSON mail only. The relay carries the same encrypted, approved peer streams. Peer HTTP uses the existing read routes; account mail endpoints are outside those routes. The PDS, mail configuration, and Nodemailer paths retain the reviewed scope. Operator SMTP and moderation SMTP remain excluded. The exact-candidate mail scope regression passed.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
@@ -1435,8 +1497,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1459,13 +1521,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: PDS 0.5.64 still requires Nodemailer ^6.8.0. No supported upstream mail fix was available.",
-        "exposureComparison": "The peer.4 audit used unsupported mail majors. Restoring supported versions is mandatory. Reviewed scope is default JSON/loopback/generated accounts; recipient parsing and the direct file/URL defect are explicitly retained risks. SMTP is outside approval. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Current GitHub metadata reviewed for this finding and known inputs traced. KEV is freshly checked by the gate. Absence from KEV does not establish safety. Known resource/file risks remain disclosed."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published PDS 0.5.64 and 0.7.2 still require Nodemailer ^6.8.0. 6.10.1 is the latest published 6.x; the fixes require versions outside that range.",
+        "exposureComparison": "The peer review covers managed default JSON mail only. The relay carries the same encrypted, approved peer streams. Peer HTTP uses the existing read routes; account mail endpoints are outside those routes. The PDS, mail configuration, and Nodemailer paths retain the reviewed scope. Operator SMTP and moderation SMTP remain excluded. The exact-candidate mail scope regression passed.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
@@ -1481,8 +1543,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1518,8 +1580,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1555,8 +1617,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1592,8 +1654,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1629,8 +1691,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1666,8 +1728,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1703,8 +1765,8 @@ source commit, source-lock digest and exact crate path/version.
       "decision": "accepted-risk",
       "configuration": "managed-default-json",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer approved residual upstream mail risk for managed loopback/default JSON mail on November19. Known direct file/URL protection failures remain documented evidence. Administrative and historical recipient addresses retain denial-of-service risk. Operator SMTP and moderation SMTP are outside approval. Known file/URL and recipient-parser defects, including the measured 46.5-second parser result, are accepted residual upstream risks; reproducing them is not a release requirement. The reviewed scope must still match.",
       "exposures": [
         "local-and-approved-peer"
@@ -1739,8 +1801,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-11-30T15:53:23Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-02",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed. Re-reviewed on December 2, 2026 after the advisory's November 30 revision; the Gaxios runtime still never loads Rimraf, Glob or Minimatch. Nate approved this decision on December 2, 2026.",
       "exposures": [
         "local-and-approved-peer"
@@ -1775,8 +1837,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-12-04T21:47:58Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-06",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Published December 4, 2026: an absolute ignore pattern is bypassed when the root or cwd path contains braces. The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch, so no ignore pattern is ever evaluated. The required source-and-parent verification binds that review to the exact published code and dependency paths, and it passed on the 0.1.54 candidates on December 6, 2026. The package remains vulnerable; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 6, 2026.",
       "exposures": [
         "local-and-approved-peer"
@@ -1811,8 +1873,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-11-04T16:50:04Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code, including util.cjs and literal dynamic imports, never loads or calls Rimraf, Glob or Minimatch. This advisory requires executing the unused filesystem/pattern operation. The required source-and-parent verification binds that review to the exact published code and dependency paths. Packages remain vulnerable; no canonical dependency is overridden or claimed fixed.",
       "exposures": [
         "local-and-approved-peer"
@@ -1847,8 +1909,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-12-01T18:06:48Z",
       "decision": "non-applicable",
       "owner": "@natewalton",
-      "reviewedOn": "2026-12-02",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "The only declared runtime dependency chain is Gaxios 7.1.3 -> Rimraf 5 -> Glob 10 -> Minimatch 9. Reviewed Gaxios CJS and ESM runtime code never loads or calls Rimraf, Glob or Minimatch, so minimatch.escape() is never reached. The fixed release is Minimatch 11.0.8, outside Rimraf 5's declared range; no canonical dependency is overridden or claimed fixed. Nate approved this decision on December 2, 2026.",
       "exposures": [
         "local-and-approved-peer"
@@ -1883,8 +1945,8 @@ source commit, source-lock digest and exact crate path/version.
       "advisoryRevision": "2026-10-23T18:26:52Z",
       "decision": "accepted-risk",
       "owner": "@natewalton",
-      "reviewedOn": "2026-11-19",
-      "expiresOn": "2026-12-10",
+      "reviewedOn": "2026-12-20",
+      "expiresOn": "2027-01-19",
       "reason": "Maintainer explicitly approved the independently reviewed temporary MCP availability-risk exception on November 19 through December 10. Supported upstream Zod 3 remains vulnerable. Local PDS HTTP responses can reach DID-document array validation without a complete response/work bound, potentially exhausting or terminating MCP or aitty. Existing stdio controls do not establish HTTP-response mitigation. No dependency override, custom validator or partial Lex migration is proposed. Nate renewed the decision for this reviewed candidate on November 22, 2026, with the original December 10 expiry. Nate renewed this decision for the reviewed PR #85 candidate on 2026-11-23 through December 10, 2026. Nate explicitly extended this approval to the peer.7 candidate with the version and two-Mac guide changes. The December 10 expiry is unchanged. Nate renewed this decision for the Node 26 candidate in PR #87 on 2026-11-24 through the original December 10 expiry. Nate approved carrying this decision into the reviewed Node 26 and resume batch in PR #87 on November 25, 2026, with the original December 10 expiry. Nate approved carrying this decision into the join welcome candidate in PR #90 with the original December 10 expiry. Nate approved carrying this decision into the Codex MCP readiness fix candidate, including the ws and cross-spawn updates, on December 2, 2026, with the original December 10 expiry. Nate approved carrying this decision into the peer candidate adopting transport experimental.4 on December 3, 2026, with the original December 10 expiry. Nate approved carrying this decision into the 0.1.54 candidate, which reuses pull request test results at release preparation, on December 6, 2026, with the original December 10 expiry.",
       "exposures": [
         "local-and-approved-peer"
@@ -1920,13 +1982,13 @@ source commit, source-lock digest and exact crate path/version.
         }
       ],
       "upstreamAcceptance": {
-        "candidateTree": "sha256:705e0ff56785a5497e08bb81dfc2f86648499f39172888a8a55600ea97b31ecb",
+        "candidateTree": "sha256:a383750107ba6b085d37eb5cfc8e02c754b436bd347865f7392fec988e0b1586",
         "baselineCommit": "0636e6243ba83dd69d9f0a18952a545a27853868",
-        "reviewer": "@ait-skills-dev",
-        "upstreamCheckedOn": "2026-11-21",
-        "supportedFixCheck": "November 21 registry review: API 0.32.5, common-web 0.5.19, Lexicon 0.7.21 and XRPC 0.8.20 still require Zod ^3.23.8. No complete supported upstream fix was available.",
-        "exposureComparison": "Peer.4 suppressed these findings through an unsupported package-wide Zod override. Restoring upstream contracts is mandatory and scan equivalence is not required. MCP and aitty route canonical client requests through localPdsFetch to the configured loopback PDS with redirects rejected. Approved peers can contribute data. Common-web response-controlled collections lack a complete pre-validation work bound; process denial of service remains a residual risk. API/XRPC use fixed-shape scalar validators and Lexicon loads bundled schema documents plus scalar blob shapes, but no non-applicability exemption is claimed for any of the four paths. Independent November 21 review found no new network input or mail configuration from the Claude delivery changes. AIT Skills independently confirmed unchanged mail and MCP exposure in PR #85. The AppView change omits unusable historical records after verification and leaves the PDS, MCP, transport and dependency graph unchanged. AIT Skills independently confirmed the peer.7 version and guide change leaves the reviewed exposure unchanged.",
-        "exploitationReview": "Fresh GitHub advisory metadata reviewed November 19; CVE-2023-54404 was absent from the CISA KEV catalog dated November 18. Absence is not proof of no exploitation. The release gate must repeat the fresh lookup. Known memory-exhaustion risk remains disclosed; existing ingress regressions prove only their actual tested surfaces."
+        "reviewer": "Independent Codex dependency review",
+        "upstreamCheckedOn": "2026-12-20",
+        "supportedFixCheck": "Published API 0.34.2, common-web 0.5.23, Lexicon 0.7.25, and XRPC 0.9.1 still require Zod ^3.23.8. 3.25.76 is the latest published 3.x. A supported client upgrade does not resolve these four paths.",
+        "exposureComparison": "The peer relay preserves the existing approval, route, and input-limit boundaries. MCP uses localPdsFetch and retains the same client schemas and dependency paths. Approved peer contributions can still reach client response validation. The exact-candidate peer ingress checks passed. Residual resource risk remains.",
+        "exploitationReview": "The December 20 lookup confirmed the same GitHub advisory revision and severity. The advisory CVEs were absent from the current CISA KEV catalog, dated December 18, 2026. Absence provides no safety assurance. The release gate repeats the lookup."
       }
     },
     {
